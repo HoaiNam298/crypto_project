@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
+from app.decisions.evaluator import evaluate_one
+from app.decisions.service import process_one
 from app.market.ingestion import connection_state, process_event
 from app.market.models import SyncState
 from app.market.normalize import HISTORY_KEY
@@ -186,11 +188,30 @@ async def run_pipeline(engine, settings, stop, leader, heartbeat):
             heartbeat(engine)
             await wait(stop, settings.worker_interval_seconds)
 
+    async def analysis_loop():
+        while not stop.is_set():
+            worked = await io(process_one, engine, f"market-worker:{backend_pid}")
+            if not worked:
+                await wait(stop, 1)
+            else:
+                await asyncio.sleep(0)
+
+    async def evaluation_loop():
+        while not stop.is_set():
+            try:
+                worked = await io(evaluate_one, engine)
+            except (ValueError, KeyError, TypeError):
+                logger.warning("evaluation_policy_or_input_error")
+                worked = False
+            await wait(stop, 0.05 if worked else 1)
+
     ready = asyncio.Event()
     tasks = [
         asyncio.create_task(coro)
         for coro in [
             pulse(),
+            analysis_loop(),
+            evaluation_loop(),
             market_loop(engine, settings, stop),
             repair_loop(engine, settings, stop, ready),
             stream_loop(engine, settings, stop, ready),

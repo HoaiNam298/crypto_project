@@ -4,13 +4,17 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.auth.routes import auth_router
+from app.auth.service import AuthBackend, AuthError
 from app.config import Settings
 from app.database import AppMetadata, WorkerHeartbeat, make_engine
+from app.decisions.routes import decision_router
 from app.market.health import source_health
 from app.market.models import Candle
 from app.market.routes import market_router
@@ -26,13 +30,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(title="Crypto Analysis API", version="0.1.0", lifespan=lifespan)
+    auth = AuthBackend(engine, config)
+    app.state.auth = auth
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=config.allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
+    )
 
     @app.middleware("http")
     async def request_id(request: Request, call_next):
         request.state.request_id = str(uuid4())
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
+        if request.url.path.startswith(("/api/v1/auth/", "/api/v1/admin/")) or getattr(
+            request.state, "authenticated", False
+        ):
+            response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(AuthError)
+    async def auth_error(request: Request, error):
+        return JSONResponse(
+            status_code=error.status,
+            content={
+                "code": error.code,
+                "message": error.message,
+                "request_id": request.state.request_id,
+            },
+            headers=error.headers,
+        )
 
     def status_payload():
         with Session(engine) as session:
@@ -90,6 +119,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     app.include_router(market_router(engine, config))
+    app.include_router(auth_router(auth))
+    app.include_router(decision_router(engine, config, auth))
 
     @app.get("/health/live")
     def live():

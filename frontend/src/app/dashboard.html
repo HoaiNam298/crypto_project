@@ -1,0 +1,444 @@
+<header class="topbar">
+  <a class="brand" href="/"
+    ><span class="brand-mark">C</span> CRYPTO<span class="muted"> / ANALYSIS</span></a
+  >
+  <span class="workspace-label">KHÔNG GIAN THỊ TRƯỜNG</span>
+  <div class="account">
+    <span
+      >{{ api.user()?.email }} <small>{{ api.user()?.role }}</small></span
+    ><button (click)="api.logout()" [disabled]="api.busy()">Đăng xuất ↗</button>
+  </div>
+</header>
+<main>
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">DỮ LIỆU → PHÂN TÍCH → KIỂM CHỨNG</p>
+      <h1>Góc nhìn thị trường<span>.</span></h1>
+      <p class="muted">Quan sát những gì đã xảy ra. Tách biệt với nhận định kỳ tiếp theo.</p>
+    </div>
+    <div class="source-pill" [class.warning]="error() || source()?.quality_status !== 'FRESH'">
+      <i></i>{{ error() ? 'Chưa cập nhật được' : quality(source()?.quality_status)
+      }}<small>BINANCE · USDⓈ-M</small>
+    </div>
+  </section>
+  @if (api.error()) {
+    <p role="alert" class="error-message">{{ api.error() }}</p>
+  }
+  @if (error()) {
+    <div class="notice error" role="alert">
+      {{ error() }} <button (click)="change({ refresh: query().refresh + 1 })">Thử lại</button>
+    </div>
+  }
+  @if (source() && source().quality_status !== 'FRESH') {
+    <div class="notice" role="status">
+      <strong>{{ quality(source().quality_status) }}.</strong> Thiếu
+      {{ source().missing_candles }} nến · {{ source().pending_corrections }} correction đang chờ
+      kiểm tra. Không tự lấp hoặc sửa dữ liệu để tạo nhận định.
+      <span
+        >Nguồn: {{ source().last_event_at | date: 'HH:mm:ss dd/MM/yyyy' : '+0700' }} (UTC+7)</span
+      >
+    </div>
+  }
+  <section class="toolbar" aria-label="Ngữ cảnh phân tích">
+    <div class="pair">
+      <span class="coin">₿</span>
+      <div>
+        <strong>BTC<span class="muted"> / USDT</span></strong
+        ><small>Hợp đồng vĩnh cửu</small>
+      </div>
+    </div>
+    <label
+      >Khung
+      <select aria-label="Khung thời gian">
+        <option>15m</option>
+        <option disabled>1h — chưa có dữ liệu</option>
+      </select></label
+    >
+    <label
+      >Nguồn thực thi
+      <select
+        aria-label="Nguồn thực thi"
+        [ngModel]="query().execution_mode"
+        (ngModelChange)="change({ execution_mode: $event })"
+      >
+        <option value="LIVE">LIVE · Trực tiếp</option>
+        <option value="REPLAY">REPLAY · Phát lại</option>
+      </select></label
+    >
+    <label
+      >Chiến lược
+      <select
+        aria-label="Chiến lược"
+        [ngModel]="query().strategy"
+        (ngModelChange)="change({ strategy: $event })"
+      >
+        <option value="TREND_V1">TREND_V1</option>
+        <option value="BASE_PREV_RETURN_V1">Baseline · Close trước</option>
+      </select></label
+    >
+    <span class="scope-note"
+      >BTC 15m đang được hỗ trợ<br />ETH và 1h chưa có dữ liệu phân tích</span
+    >
+  </section>
+  @if (query().decision_id) {
+    <div class="notice">
+      Đang xem nhận định lịch sử #{{ query().decision_id }}. Biểu đồ dừng tại nến tham chiếu.
+      <button (click)="change({ decision_id: 0 })">Về gần nhất</button>
+    </div>
+  }
+  @if (loading()) {
+    <div class="loading-panel" role="status">
+      <span class="pulse"></span>Đang tải đúng ngữ cảnh {{ query().strategy }} ·
+      {{ query().execution_mode }}…
+    </div>
+  }
+  @if (bundle(); as b) {
+    <div class="analysis-grid">
+      <section class="panel chart-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="section-label">01 / QUAN SÁT</span>
+            <h2>Biến động giá <span>15 phút</span></h2>
+          </div>
+          <div class="last-price">
+            <strong>{{ fmt(latestCandle()?.close) }}</strong><small
+              >USDT · {{ latestCandle()?.closed ? 'nến đóng' : 'nến chưa đóng' }}</small
+            >
+          </div>
+        </div>
+        @if (b.candles.data.length) {
+          <app-price-chart
+            [candles]="b.candles.data"
+            [points]="analysis()?.indicator_series ?? []"
+          />
+        } @else {
+          <div class="empty">Chưa có nến để hiển thị.</div>
+        }
+        <div class="chart-key">
+          <span><i class="line fast"></i>EMA20</span><span><i class="line slow"></i>EMA50</span
+          ><span class="muted">Không tính nhận định từ nến chưa đóng</span>
+        </div>
+      </section>
+      <section class="panel decision-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="section-label">03 / NHẬN ĐỊNH KỲ TIẾP THEO</span>
+            <h2>Hướng giá dự kiến</h2>
+          </div>
+          <span
+            class="experiment"
+            title="Chưa có báo cáo đánh giá độc lập. Không bảo đảm hiệu quả hoặc lợi nhuận."
+            >THỬ NGHIỆM</span
+          >
+        </div>
+        @if (analysis(); as a) {
+          <div class="decision-body" [attr.data-decision-id]="a.decision.id">
+            <div
+              class="direction"
+              [class.up]="a.decision.direction === 'UP'"
+              [class.down]="a.decision.direction === 'DOWN'"
+            >
+              <span>{{
+                a.decision.direction === 'UP' ? '↗' : a.decision.direction === 'DOWN' ? '↘' : '—'
+              }}</span>
+              <div>
+                <h3>{{ direction(a.decision.direction) }}</h3>
+                <small>{{ a.decision.direction }} · {{ a.decision.execution_mode }}</small>
+              </div>
+            </div>
+            <p class="validity">{{ validity(a.decision) }}</p>
+            @if (!b.analysis.meta['snapshot_is_latest']) {
+              <p class="small-warning">Snapshot đang xem không phải nến đóng mới nhất của nguồn.</p>
+            }
+            @if (a.pending_input_corrections.length) {
+              <p class="small-warning">
+                Có {{ a.pending_input_corrections.length }} correction liên quan đầu vào. Lịch sử
+                gốc được giữ nguyên.
+              </p>
+            }
+            <div class="timeline">
+              <div>
+                <span>Tham chiếu · UTC+7</span
+                ><strong>{{ a.decision.market_as_of | date: 'HH:mm dd/MM/yyyy' : '+0700' }}</strong
+                ><small>Close {{ fmt(a.decision.reference_price) }} USDT</small>
+              </div>
+              <span class="arrow">→</span>
+              <div>
+                <span>Kết thúc kỳ · UTC+7</span
+                ><strong>{{ a.decision.target_at | date: 'HH:mm dd/MM/yyyy' : '+0700' }}</strong
+                ><small>Một nến tiếp theo</small>
+              </div>
+            </div>
+            <details class="conditions" open>
+              <summary>
+                Cơ sở nhận định <span>{{ a.decision.reasons.length }} điều kiện</span>
+              </summary>
+              @for (r of a.decision.reasons; track r.rule_code) {
+                <div class="rule" [title]="r.rule_code">
+                  <span class="rule-status" [class.passed]="r.passed">{{
+                    r.passed ? '✓' : '−'
+                  }}</span>
+                  <div>
+                    <strong>{{ rule(r) }}</strong>
+                    @if (r.actual_value !== null) {
+                      <small
+                        >{{ fmt(r.actual_value, 4) }}
+                        <span class="muted"> / {{ threshold(r) }}</span></small
+                      >
+                    }
+                  </div>
+                  <small>{{ r.passed ? 'Đạt' : 'Chưa đạt' }}</small>
+                </div>
+              }
+            </details>
+            <details class="provenance">
+              <summary>Nguồn và phiên bản</summary>
+              <p>
+                {{ a.decision.strategy_version }} · {{ a.decision.evaluation_version }}<br />{{
+                  a.snapshot.algorithm_version
+                }}
+                · Snapshot #{{ a.snapshot.id }}<br />Tính lúc
+                {{ a.snapshot.computed_at | date: 'HH:mm:ss dd/MM/yyyy' : '+0700' }}
+                UTC+7<br /><span class="hash">{{ a.snapshot.input_hash }}</span>
+              </p>
+            </details>
+          </div>
+        } @else {
+          <div class="empty">
+            Chưa có snapshot/nhận định cho bộ lọc này. Dữ liệu nến vẫn hiển thị độc lập.
+          </div>
+        }
+      </section>
+      <section class="panel indicators-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="section-label">02 / BỐI CẢNH TẠI THAM CHIẾU</span>
+            <h2>{{ context(analysis()?.snapshot?.context) }}</h2>
+          </div>
+          <span class="muted small"
+            >{{ analysis()?.snapshot?.as_of | date: 'HH:mm dd/MM' : '+0700' }} UTC+7</span
+          >
+        </div>
+        <div class="indicator-grid">
+          @for (item of indicatorCards(); track item.label) {
+            <details class="indicator">
+              <summary>
+                <span>{{ item.label }} <i>ⓘ</i></span
+                ><strong [title]="item.value ?? 'Không có giá trị hợp lệ'">{{
+                  fmt(item.value, 4)
+                }}</strong>
+              </summary>
+              <p>{{ item.help }}</p>
+            </details>
+          }
+        </div>
+        <div class="hourly">
+          <span>Bối cảnh 1h</span><strong>{{ context(analysis()?.hourly?.context) }}</strong
+          ><small>{{
+            analysis()?.hourly
+              ? 'Chỉ dùng nến đã đóng tại tham chiếu · không là bộ lọc v1'
+              : 'Chưa có dữ liệu 1h; không suy diễn từ nến 15m'
+          }}</small>
+        </div>
+      </section>
+    </div>
+    <section class="panel history-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="section-label">04 / KIỂM CHỨNG</span>
+          <h2>
+            Lịch sử nhận định <span>{{ query().execution_mode }}</span>
+          </h2>
+        </div>
+        <p class="muted small">Nhãn thực tế khác với hướng dự báo · không phải lợi nhuận</p>
+      </div>
+      <div class="history-controls">
+        <label
+          >Hướng
+          <select
+            aria-label="Lọc hướng"
+            [ngModel]="query().direction"
+            (ngModelChange)="change({ direction: $event })"
+          >
+            <option value="">Tất cả</option>
+            <option>UP</option>
+            <option>DOWN</option>
+            <option>ABSTAIN</option>
+          </select></label
+        ><label
+          >Đánh giá
+          <select
+            aria-label="Lọc đánh giá"
+            [ngModel]="query().evaluation_status"
+            (ngModelChange)="change({ evaluation_status: $event })"
+          >
+            <option value="">Tất cả</option>
+            <option value="PENDING">Đang chờ</option>
+            <option value="EVALUATED">Đã đánh giá</option>
+            <option value="INVALID">Không hợp lệ</option>
+          </select></label
+        ><span class="muted small">{{ b.history.meta['total'] }} bản ghi theo bộ lọc</span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Tham chiếu · UTC+7</th>
+              <th>Nhận định</th>
+              <th>Mục tiêu · UTC+7</th>
+              <th>Thực tế</th>
+              <th>Đánh giá</th>
+              <th>Kết quả hướng</th>
+              <th>Chất lượng / thời điểm</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of b.history.data; track d.id) {
+              <tr [attr.data-signal-id]="d.id">
+                <td>
+                  <button
+                    class="history-link"
+                    (click)="
+                      change({
+                        decision_id: d.id,
+                        reference_to: d.market_as_of,
+                        offset: query().offset,
+                      })
+                    "
+                    [attr.aria-label]="'Xem nhận định ' + d.id"
+                  >
+                    {{ d.market_as_of | date: 'HH:mm dd/MM/yyyy' : '+0700' }}
+                  </button>
+                  <small>#{{ d.id }} · {{ d.execution_mode }}</small>
+                </td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.up]="d.direction === 'UP'"
+                    [class.down]="d.direction === 'DOWN'"
+                    >{{ d.direction }}</span
+                  >
+                </td>
+                <td>{{ d.target_at | date: 'HH:mm dd/MM' : '+0700' }}</td>
+                <td>{{ d.evaluation?.actual ?? '—' }}</td>
+                <td>
+                  {{ state(d.evaluation_status) }}<small>{{ reason(d.evaluation_reason) }}</small>
+                </td>
+                <td>{{ result(d) }}</td>
+                <td>
+                  <span [class.small-warning]="!d.eligible || d.late"
+                    >{{ d.late ? 'Trễ · ' : ''
+                    }}{{ d.eligible ? 'Đủ đầu vào' : 'Thiếu đầu vào hợp lệ' }}</span
+                  >
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty">Chưa có nhận định khớp bộ lọc.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span
+          >{{ b.history.data.length ? query().offset + 1 : 0 }}–{{
+            query().offset + b.history.data.length
+          }}
+          / {{ b.history.meta['total'] }}</span
+        >
+        <div>
+          <button
+            aria-label="Trang lịch sử trước"
+            [disabled]="query().offset === 0"
+            (click)="change({ offset: query().offset - 8 })"
+          >
+            ← Trước</button
+          ><button
+            aria-label="Trang lịch sử sau"
+            [disabled]="query().offset + 8 >= b.history.meta['total']"
+            (click)="change({ offset: query().offset + 8 })"
+          >
+            Sau →
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="panel market-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="section-label">KHÁM PHÁ THỊ TRƯỜNG</span>
+          <h2>Chuyển động 24 giờ</h2>
+        </div>
+        <span
+          class="small muted"
+          [class.small-warning]="b.markets.meta['quality_status'] !== 'FRESH'"
+          >{{
+            b.markets.meta['quality_status'] === 'FRESH' ? 'Nguồn mới' : 'Snapshot thị trường cũ'
+          }}
+          · {{ b.markets.meta['as_of'] | date: 'HH:mm:ss' : '+0700' }} UTC+7</span
+        >
+      </div>
+      <div class="market-tabs">
+        @for (
+          tab of [
+            { id: 'volume', name: 'Giá trị giao dịch' },
+            { id: 'gainers', name: 'Tăng mạnh' },
+            { id: 'losers', name: 'Giảm mạnh' },
+          ];
+          track tab.id
+        ) {
+          <button
+            [class.selected]="query().ranking === tab.id"
+            (click)="change({ ranking: tab.id, market_offset: 0 })"
+          >
+            {{ tab.name }}
+          </button>
+        }
+      </div>
+      <div class="market-grid">
+        @for (m of b.markets.data; track m.symbol) {
+          <article class="market-item">
+            <strong
+              >{{ m.symbol
+              }}<small>{{
+                m.supported ? 'Có phân tích 15m' : 'Chưa hỗ trợ phân tích'
+              }}</small></strong
+            ><span [title]="m.last_price"
+              >{{ fmt(m.last_price)
+              }}<small [class.up]="+m.change_pct >= 0" [class.down]="+m.change_pct < 0"
+                >{{ +m.change_pct >= 0 ? '+' : '' }}{{ fmt(m.change_pct) }}%</small
+              ></span
+            ><span class="market-volume"
+              >{{ fmt(m.quote_volume, 0) }}<small>USDT / 24h</small></span
+            >
+          </article>
+        } @empty {
+          <div class="empty">Chưa có dữ liệu thị trường.</div>
+        }
+      </div>
+      <div class="pagination">
+        <span class="small muted">Cửa sổ 24h theo nguồn · không phải xếp hạng phổ biến</span>
+        <div>
+          <button
+            aria-label="Trang thị trường trước"
+            [disabled]="query().market_offset === 0"
+            (click)="change({ market_offset: query().market_offset - 6 })"
+          >
+            ←</button
+          ><button
+            aria-label="Trang thị trường sau"
+            [disabled]="b.markets.data.length < 6"
+            (click)="change({ market_offset: query().market_offset + 6 })"
+          >
+            →
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+  <footer class="page-footer">
+    <span>CRYPTO ANALYSIS <span> / </span> Dữ liệu có thời điểm. Nhận định có giới hạn.</span
+    ><span>Mặc định UTC+7 · Làm mới mỗi 5 giây</span>
+  </footer>
+</main>

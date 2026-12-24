@@ -1,6 +1,8 @@
 from alembic import context
+from app.auth import models as auth_models  # noqa: F401
 from app.config import Settings
 from app.database import Base, make_engine
+from app.decisions import models as decision_models  # noqa: F401
 from app.market import models  # noqa: F401
 
 target_metadata = Base.metadata

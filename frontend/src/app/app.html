@@ -1,49 +1,69 @@
-<main>
-  <header><span class="brand">CRYPTO ANALYSIS</span><span class="environment">Local</span></header>
-  <section class="intro">
-    <p class="eyebrow">KHÔNG GIAN PHÂN TÍCH THỊ TRƯỜNG</p>
-    <h1>Nền tảng đã bắt đầu.<br>Dữ liệu sẽ là bước tiếp theo.</h1>
-    <p>Theo dõi trạng thái khởi tạo trước khi khám phá phân tích BTC và ETH.</p>
-  </section>
-  <section class="services" aria-label="Trạng thái hệ thống" aria-live="polite">
-    @if (loading()) {
-      <p>Đang kiểm tra kết nối…</p>
-    } @else if (status(); as current) {
-      <article><span>Backend</span><strong class="ready">● Sẵn sàng</strong></article>
-      <article><span>Database</span><strong class="ready">● Sẵn sàng</strong></article>
-      <article><span>Worker</span>
-        <strong [class.ready]="current.data.worker === 'ready'">
-          {{ current.data.worker === 'ready' ? '● Đang hoạt động' : '○ Chưa có heartbeat mới' }}
-        </strong>
-      </article>
-      <article class="source-status"><span>Nguồn thị trường · BTC 15m</span>
-        <strong [class.ready]="current.data.market.quality_status === 'FRESH'">
-          {{ current.data.market.quality_status === 'FRESH' ? '● Dữ liệu mới' :
-             current.data.market.quality_status === 'INCOMPLETE' ? '○ Chuỗi nến chưa đầy đủ' : '○ Nguồn chậm / mất kết nối' }}
-        </strong>
-        <p>{{ current.data.market.connection_state }} · Thiếu {{ current.data.market.missing_candles }} nến</p>
-        @if (current.data.market.last_event_at) {
-          <p>Sự kiện nguồn: {{ current.data.market.last_event_at | date:'HH:mm:ss dd/MM/yyyy':'+0700' }} (UTC+7)</p>
+@if (!api.ready()) {
+  <div class="session-loading">
+    <span class="brand-mark">C</span>
+    <p>Đang kiểm tra phiên đăng nhập…</p>
+  </div>
+} @else if (api.user()) {
+  <app-dashboard />
+} @else {
+  <main class="login-shell">
+    <section class="story">
+      <a class="brand" href="/" aria-label="Crypto Analysis"
+        ><span class="brand-mark">C</span> CRYPTO<span class="muted"> / ANALYSIS</span></a
+      >
+      <div class="story-copy">
+        <p class="eyebrow">QUAN SÁT. PHÂN TÍCH. KIỂM CHỨNG.</p>
+        <h1>Đọc thị trường.<br /><span>Hiểu cơ sở.</span></h1>
+        <p>
+          Từ dữ liệu giá đến nhận định có thời hạn.<br />Mỗi nhận định đều có lý do và lịch sử để
+          đối chiếu.
+        </p>
+        <div class="orbit" aria-hidden="true">
+          <div class="orbit-inner">₿</div>
+          <span class="orbit-label top">DỮ LIỆU</span
+          ><span class="orbit-label bottom">KIỂM CHỨNG</span><i></i>
+        </div>
+      </div>
+      <p class="story-foot">BINANCE USDⓈ-M <span>·</span> KHÔNG GIAN PHÂN TÍCH</p>
+    </section>
+    <section class="login-area">
+      <form class="login-card" (ngSubmit)="login()">
+        <span class="small-tag">CHÀO MỪNG TRỞ LẠI</span>
+        <h2>Đăng nhập</h2>
+        <p class="muted">Tiếp tục khám phá dữ liệu thị trường.</p>
+        <label for="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autocomplete="username"
+          placeholder="ban@example.com"
+          [(ngModel)]="email"
+          required
+          maxlength="254"
+          [disabled]="api.busy()"
+        />
+        <label for="password">Mật khẩu</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Nhập mật khẩu của bạn"
+          [(ngModel)]="password"
+          required
+          maxlength="128"
+          [disabled]="api.busy()"
+        />
+        @if (api.error()) {
+          <p role="alert" class="error-message">{{ api.error() }}</p>
         }
-        <p>{{ current.data.market.queued_analysis_jobs }} công việc chờ bộ phân tích; chưa có nhận định.</p>
-      </article>
-      <p class="timestamp">Kiểm tra lúc {{ current.meta.as_of | date:'HH:mm:ss dd/MM/yyyy':'+0700' }} (UTC+7)</p>
-    } @else {
-      <p class="error">Chưa kết nối được hệ thống. Kiểm tra backend và database; trang sẽ tự thử lại.</p>
-    }
-  </section>
-  <section class="empty">
-    @if (status()?.data?.market_data === 'continuous') {
-      <h2>Dữ liệu đang được cập nhật</h2>
-      <p>Nến đang hình thành và nến đóng đã được lưu riêng. Chỉ báo, biểu đồ phân tích và nhận định chưa được triển khai.</p>
-    } @else if (status()?.data?.market_data === 'historical_only') {
-      <h2>Đã nhập dữ liệu lịch sử</h2>
-      <p>Nến đã được lưu. Xem trạng thái nguồn ở trên; bộ phân tích chưa tạo chỉ báo hoặc nhận định.</p>
-    } @else {
-      <h2>Chưa có dữ liệu phân tích</h2>
-      <p>Chưa có kết quả phân tích để hiển thị. Trang hiện chưa cung cấp chỉ báo hoặc nhận định.</p>
-    }
-    <div class="scope"><span>BTCUSDT</span><span>ETHUSDT</span><span>15m · 1h</span></div>
-  </section>
-  <footer>Phân tích có thể kiểm chứng · Không cam kết lợi nhuận</footer>
-</main>
+        <button type="submit" class="primary" [disabled]="api.busy() || !email || !password">
+          {{ api.busy() ? 'Đang đăng nhập…' : 'Vào không gian phân tích' }} <span>↗</span>
+        </button>
+        <p class="login-note">Sử dụng tài khoản được cấp để truy cập.</p>
+      </form>
+      <footer>Nhận định hướng giá không phải lệnh giao dịch.</footer>
+    </section>
+  </main>
+}

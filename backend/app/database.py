@@ -58,6 +58,7 @@ def make_engine(settings: Settings):
     return create_engine(
         settings.database_url,
         pool_pre_ping=True,
+        hide_parameters=True,
         connect_args={
             "connect_timeout": 3,
             "keepalives": 1,

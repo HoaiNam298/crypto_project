@@ -9,4 +9,5 @@ RUN npm run build
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /web/dist/crypto-web/browser /usr/share/nginx/html
+COPY --from=build /web/dist/crypto-web/3rdpartylicenses.txt /usr/share/nginx/html/3rdpartylicenses.txt
 EXPOSE 80

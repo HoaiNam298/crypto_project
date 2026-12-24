@@ -35,7 +35,9 @@ def enqueue_analysis(session, candle, origin, max_live_delay_seconds):
     )
 
 
-def claim_job(engine, kind, worker_id, *, lease_seconds=60, max_attempts=3):
+def claim_job(
+    engine, kind, worker_id, *, lease_seconds=60, max_attempts=3, prioritize_stream=False
+):
     """Atomic claim/reclaim. Callers must implement a real handler before claiming."""
     with Session(engine) as session, session.begin():
         now = session.scalar(select(func.clock_timestamp()))
@@ -52,6 +54,9 @@ def claim_job(engine, kind, worker_id, *, lease_seconds=60, max_attempts=3):
                 updated_at=now,
             )
         )
+        order = [Job.id.desc() if prioritize_stream else Job.id]
+        if prioritize_stream:
+            order.insert(0, (Job.payload["source_origin"].astext == "STREAM").desc().nullslast())
         job = session.scalar(
             select(Job)
             .where(
@@ -60,7 +65,7 @@ def claim_job(engine, kind, worker_id, *, lease_seconds=60, max_attempts=3):
                 Job.attempts < max_attempts,
                 Job.available_at <= now,
             )
-            .order_by(Job.id)
+            .order_by(*order)
             .with_for_update(skip_locked=True)
             .limit(1)
         )
