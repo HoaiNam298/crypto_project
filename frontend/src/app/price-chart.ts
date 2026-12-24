@@ -13,6 +13,7 @@ import {
   ColorType,
   HistogramSeries,
   LineSeries,
+  TickMarkType,
   createChart,
   type IChartApi,
   type ISeriesApi,
@@ -28,7 +29,7 @@ import { AnalysisData, Candle } from './api';
       #host
       class="chart"
       role="img"
-      aria-label="Biểu đồ nến BTCUSDT 15 phút, có thể kéo và thu phóng"
+      [attr.aria-label]="'Biểu đồ nến ' + symbol + ' ' + interval + ', có thể kéo và thu phóng'"
     ></div>
     <div class="attribution">
       <span>UTC+7 · nến vàng: chưa đóng · EMA từ snapshot đã lưu</span
@@ -78,6 +79,8 @@ import { AnalysisData, Candle } from './api';
   ],
 })
 export class PriceChart implements AfterViewInit, OnChanges, OnDestroy {
+  @Input() symbol = 'BTCUSDT';
+  @Input() interval = '15m';
   @Input() candles: Candle[] = [];
   @Input() points: AnalysisData['indicator_series'] = [];
   @ViewChild('host') host!: ElementRef<HTMLDivElement>;
@@ -117,7 +120,19 @@ export class PriceChart implements AfterViewInit, OnChanges, OnDestroy {
         borderColor: '#283437',
         timeVisible: true,
         secondsVisible: false,
-        tickMarkFormatter: (t: Time) => this.time(t, false),
+        tickMarkFormatter: (t: Time, kind: TickMarkType) => {
+          if (
+            typeof t === 'number' &&
+            [TickMarkType.DayOfMonth, TickMarkType.Month, TickMarkType.Year].includes(kind)
+          ) {
+            return new Intl.DateTimeFormat('vi-VN', {
+              timeZone: 'Asia/Bangkok',
+              day: '2-digit',
+              month: '2-digit',
+            }).format(new Date(t * 1000));
+          }
+          return this.time(t, false);
+        },
       },
       localization: { locale: 'vi-VN', timeFormatter: (t: Time) => this.time(t) },
     });

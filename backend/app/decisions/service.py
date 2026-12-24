@@ -10,6 +10,7 @@ from app.decisions.models import AnalysisSnapshot, SignalDecision
 from app.decisions.versions import active_versions, digest, validate_versions
 from app.domain.analysis import Bar, analyze, higher_timeframe_context
 from app.jobs import claim_job, finish_job
+from app.market.contexts import validate_context
 from app.market.models import Candle, CandleCorrection, MarketSymbol
 
 
@@ -243,8 +244,24 @@ def persist_claim(engine, claim):
         job.updated_at = now
 
 
-def process_one(engine, worker_id):
-    claim = claim_job(engine, "ANALYZE_CANDLE", worker_id, prioritize_stream=True)
+def process_one(engine, worker_id, *, symbol=None, interval=None):
+    scope = None
+    if symbol is not None or interval is not None:
+        validate_context(symbol, interval)
+        with Session(engine) as session:
+            symbol_id = session.scalar(
+                select(MarketSymbol.id).where(
+                    MarketSymbol.symbol == symbol,
+                    MarketSymbol.exchange == "BINANCE",
+                    MarketSymbol.market == "USD_M_FUTURES",
+                )
+            )
+        if symbol_id is None:
+            return False
+        scope = {"symbol_id": symbol_id, "interval": interval}
+    claim = claim_job(
+        engine, "ANALYZE_CANDLE", worker_id, prioritize_stream=True, payload_scope=scope
+    )
     if claim is None:
         return False
     try:

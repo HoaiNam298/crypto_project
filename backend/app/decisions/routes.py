@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.service import AuthError
 from app.decisions.models import AnalysisSnapshot, SignalDecision, SignalEvaluation
+from app.market.contexts import INTERVAL_MS, SYMBOLS
 from app.market.health import source_health
 from app.market.models import Candle, CandleCorrection, MarketSymbol
 
@@ -15,8 +16,8 @@ Mode = Literal["LIVE", "REPLAY"]
 
 
 def check_context(symbol, interval):
-    if symbol != "BTCUSDT" or interval != "15m":
-        raise AuthError(422, "UNSUPPORTED_CONTEXT", "Analysis is available for BTCUSDT 15m.")
+    if symbol not in SYMBOLS or interval not in INTERVAL_MS:
+        raise AuthError(422, "UNSUPPORTED_CONTEXT", "Supported analysis: BTCUSDT/ETHUSDT, 15m/1h.")
 
 
 def decision_data(decision, evaluation, reference_price):
@@ -101,7 +102,7 @@ def decision_router(engine, settings, auth):
         auth.current_user(request)
         check_context(symbol, interval)
         with Session(engine) as session:
-            source = source_health(session, settings)
+            source = source_health(session, settings, symbol=symbol, interval=interval)
             query = base_query(symbol, interval, strategy, execution_mode)
             if decision_id is not None:
                 query = query.where(SignalDecision.id == decision_id)

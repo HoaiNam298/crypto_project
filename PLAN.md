@@ -3,7 +3,7 @@
 ## 1. Trạng thái và cách sử dụng
 
 - Căn cứ: BRD/URD v1.1, đặc biệt mục 9–24, 28–29; tuân thủ `AGENTS.md` và skill `crypto-project-development`.
-- Hiện trạng: T12 đã có form đăng nhập và dashboard BTC 15m: biểu đồ nến, snapshot/chỉ báo, decision/lý do, lịch sử kết quả và thị trường 24h. API đọc có auth, lọc/phân trang; worker vẫn stream/bù gap/đánh giá. Docker web 8080, DBeaver 55432; tài khoản trong .env. ETH/1h ở T13; OpenAI chưa gọi, hosting chưa kiểm chứng.
+- Hiện trạng: T13 đã mở đủ BTCUSDT/ETHUSDT × 15m/1h: ingest, phục hồi, snapshot/decision/evaluation và chọn ngữ cảnh trên dashboard. Bối cảnh 1h chỉ dùng nến đã đóng tại tham chiếu 15m. API đọc có auth, lọc/phân trang; worker xử lý độc lập từng ngữ cảnh. Docker web 8080, DBeaver 55432; tài khoản trong .env. OpenAI chưa gọi, hosting chưa kiểm chứng.
 - Hạn nộp: 30/01/2027, người dùng đã xác nhận. Giờ/tuần còn mở; không dùng giả định 15–20 giờ/tuần để cam kết tiến độ.
 - Trạng thái task: TODO / DOING / BLOCKED / DONE; task chưa ghi trạng thái mặc định là TODO. Khi bắt đầu, thêm trạng thái vào tiêu đề; khi hoàn tất, đánh dấu checklist và thêm bằng chứng ngắn ngay dưới task.
 - DONE khi đạt đầu ra và tiêu chí kiểm chứng, không chỉ khi đã viết code. Nếu bị chặn, ghi nguyên nhân và phần còn thiếu; không đổi tiêu chí để báo hoàn thành.
@@ -11,7 +11,7 @@
 - Chi tiết hóa task sắp làm tại chỗ nếu cần; giữ nguyên mã, cập nhật phụ thuộc. Không tạo file quản lý riêng. Artifact thực nghiệm/test được lưu cùng code hoặc kết quả chạy khi thực sự phát sinh.
 - Yêu cầu mẫu: “Thực hiện T01 trong PLAN.md, dùng skill crypto-project-development; kiểm chứng và cập nhật tiến độ.”
 
-**Đã xong:** T01–T12; AI thật vẫn NOT EXECUTED, xử lý ở T19. **Đang làm:** không. **Tiếp theo:** T13 — mở đủ BTC/ETH × 15m/1h. **Còn mở:** giờ/tuần, OpenAI model/ngân sách, xử lý correction nguồn có truy vết và bằng chứng LIVE hợp lệ; đo vận hành ở các task liên quan. **Local:** http://127.0.0.1:8080 có giao diện đăng nhập/phân tích, tài khoản lấy từ .env; nguồn INCOMPLETE khi còn correction chờ review. Mốc bàn giao Git: T01–T12 trên nhánh main; các lần commit/push tiếp theo thực hiện theo yêu cầu người dùng.
+**Đã xong:** T01–T13; AI thật vẫn NOT EXECUTED, xử lý ở T19. **Đang làm:** không. **Tiếp theo:** T14 — chốt dataset và quy trình thực nghiệm; cần quyết định khoảng lịch sử/split trước khi đánh giá test cuối. **Còn mở:** giờ/tuần, OpenAI model/ngân sách, xử lý correction nguồn có truy vết và bằng chứng LIVE hợp lệ; đo vận hành ở các task liên quan. **Local:** http://127.0.0.1:8080 có giao diện đăng nhập/phân tích, tài khoản lấy từ .env; nguồn INCOMPLETE khi còn correction chờ review. Mốc bàn giao Git: T01–T12 trên nhánh main; T13 commit/push theo yêu cầu người dùng.
 
 ## 2. Phạm vi và quyết định
 
@@ -180,8 +180,13 @@ Trạng thái kiểm chứng M2 sau T12: luồng nguồn → snapshot/decision �
 
 ### M3 — Đủ phạm vi và thực nghiệm tái hiện được
 
-- [ ] **T13 — Mở đủ BTC/ETH × 15m/1h** · Phụ thuộc: T12. Tham chiếu: BO-02, FR-04/05/06, AT-06.
+- [x] **T13 — Mở đủ BTC/ETH × 15m/1h · DONE** · Phụ thuộc: T12. Tham chiếu: BO-02, FR-04/05/06, AT-06.
   Mở bằng cấu hình pipeline chung, warm-up và kiểm tra hội tụ; ghép bối cảnh 1h theo thời điểm đã đóng. Hoàn thành khi cả bốn tổ hợp có dữ liệu/decision/evaluation và fixture chứng minh 15m không đọc nến 1h tương lai; UI phân biệt xu hướng hiện tại và dự báo.
+  - Dùng chung cấu hình bốn ngữ cảnh; REST/WS native, watermark/gap/correction/health và lượt xử lý analysis/evaluation tách theo symbol/interval trong một worker. Khởi tạo lịch sử 1h trước 15m; migration `0008_enable_eth_analysis` bật ETH hợp lệ, giữ cờ BTC hiện có. UI chọn BTC/ETH, 15m/1h, xóa ngữ cảnh cũ khi chuyển và hiển thị thời điểm bối cảnh 1h/xung đột nếu có; giữ công thức/version T07.
+  - Kiểm chứng ngày 24/12/2026: `python -m pytest backend/tests -q` trên Windows: 118 PASS; `docker compose exec -T api python -m pytest backend/tests -q -p no:cacheprovider`: 118 PASS. Ruff check/format, Prettier, build frontend, Compose config/health PASS. `backend/tests/test_contexts.py` kiểm tra native interval, retry không trùng, recovery/correction không lẫn ngữ cảnh, consumer có scope, migration và fixture cố tình đặt nến 1h tương lai cho cả BTC/ETH.
+  - Binance thật: mỗi ngữ cảnh có ≥1.200 nến, decision và evaluation REPLAY; các ngữ cảnh mới có EVALUATED, backlog về 0. Tại lần đo: 0 duplicate candle/decision/evaluation, 0 failed job, 0 bối cảnh 1h vượt tham chiếu; ba ngữ cảnh mới FRESH, BTC 15m vẫn INCOMPLETE vì 2 correction cũ chưa review. Không sửa/xóa dữ liệu hoặc dựng LIVE; ETH 15m đã có LIVE PENDING, 1h chờ lần đóng tiếp theo. Nhiều mẫu lịch sử INVALID do warm-up hoặc nhận target quá hạn 24h được giữ nguyên, không phải kết quả backtest độc lập.
+  - Độ nhạy warm-up trên bốn chuỗi sạch 1.200 nến: so 250 với toàn chuỗi, chênh EMA50 tối đa khoảng 0,050725 USDT; hướng/bối cảnh tại bốn điểm đo trùng nhau. Đây là đo số học tại thời điểm cụ thể, chưa chứng minh hội tụ trên mọi lịch sử hay hiệu quả chiến lược; giữ đúng cửa sổ 250 đã duyệt. Artifact `.artifacts/t13/warmup.json`, `runtime.json`.
+  - Chrome thật: 33 kiểm tra PASS, gồm bốn ngữ cảnh/API/EMA chính xác, lịch sử EVALUATED, native duration, bối cảnh 1h không tương lai, response BTC trễ không đè ETH và mobile 390px không tràn ngang; không page error. Bằng chứng `.artifacts/t13/browser.json`, ảnh từng ngữ cảnh và `mobile.png`. Không gọi OpenAI; điều kiện LIVE độc lập của M2 vẫn chưa được tuyên bố hoàn tất.
 - [ ] **T14 — Chốt dataset và quy trình thực nghiệm** · Phụ thuộc: T07 và kiểm tra nguồn T03; làm trước khi đánh giá test cuối.
   Chọn khoảng lịch sử cụ thể, split theo thời gian, warm-up ngoài vùng chấm điểm, xử lý target vượt biên, thiếu dữ liệu và tập so sánh baseline. Hoàn thành khi có manifest/config version lưu được phạm vi, data/code version và quy tắc freeze; ghi quyết định ngắn tại task. Không chọn split/delta bằng kết quả test cuối.
 - [ ] **T15 — Backtest job và metrics** · Phụ thuộc: T10/T11/T13/T14. Tham chiếu: FR-08/09, UC-06, AT-07/09/10/14.

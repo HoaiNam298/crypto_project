@@ -36,15 +36,25 @@ def enqueue_analysis(session, candle, origin, max_live_delay_seconds):
 
 
 def claim_job(
-    engine, kind, worker_id, *, lease_seconds=60, max_attempts=3, prioritize_stream=False
+    engine,
+    kind,
+    worker_id,
+    *,
+    lease_seconds=60,
+    max_attempts=3,
+    prioritize_stream=False,
+    payload_scope=None,
 ):
     """Atomic claim/reclaim. Callers must implement a real handler before claiming."""
     with Session(engine) as session, session.begin():
         now = session.scalar(select(func.clock_timestamp()))
         eligible = or_(Job.status == "QUEUED", (Job.status == "RUNNING") & (Job.lease_until <= now))
+        scope = [
+            Job.payload[key].astext == str(value) for key, value in (payload_scope or {}).items()
+        ]
         session.execute(
             update(Job)
-            .where(Job.kind == kind, eligible, Job.attempts >= max_attempts)
+            .where(Job.kind == kind, eligible, Job.attempts >= max_attempts, *scope)
             .values(
                 status="FAILED",
                 error_code="RETRY_LIMIT",
@@ -64,6 +74,7 @@ def claim_job(
                 eligible,
                 Job.attempts < max_attempts,
                 Job.available_at <= now,
+                *scope,
             )
             .order_by(*order)
             .with_for_update(skip_locked=True)

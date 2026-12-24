@@ -12,17 +12,31 @@ from app.decisions.models import (
 )
 from app.decisions.versions import manifests
 from app.domain.evaluation import label_outcome
+from app.market.contexts import validate_context
 from app.market.models import Candle, CandleCorrection, MarketSymbol
 from app.market.normalize import CLOCK_SKEW_SECONDS
 
 
-def evaluate_one(engine):
+def evaluate_one(engine, *, symbol=None, interval=None):
     """Durable PENDING scan; symbol lock serializes target/correction writes.
 
     No wall-clock override in production. BACKTEST uses its own simulation runner (T15).
     Terminal records are append-only; retries and restarts cannot rescore them.
     """
     with Session(engine) as session, session.begin():
+        scope = []
+        if symbol is not None or interval is not None:
+            validate_context(symbol, interval)
+            scope = [
+                Candle.interval == interval,
+                Candle.symbol_id.in_(
+                    select(MarketSymbol.id).where(
+                        MarketSymbol.symbol == symbol,
+                        MarketSymbol.exchange == "BINANCE",
+                        MarketSymbol.market == "USD_M_FUTURES",
+                    )
+                ),
+            ]
         now = session.scalar(select(func.clock_timestamp()))
         unevaluated = ~exists(
             select(SignalEvaluation.id).where(
@@ -42,6 +56,7 @@ def evaluate_one(engine):
                 due,
                 SignalDecision.next_evaluation_at <= now,
                 SignalDecision.execution_mode.in_(["LIVE", "REPLAY"]),
+                *scope,
             )
             .order_by(SignalDecision.next_evaluation_at, SignalDecision.id)
             .limit(1)

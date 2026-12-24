@@ -7,6 +7,8 @@ import { AnalysisData, Api, Candle, Decision, Envelope, Reason } from './api';
 import { PriceChart } from './price-chart';
 
 interface QueryState {
+  symbol: string;
+  interval: string;
   strategy: string;
   execution_mode: string;
   direction: string;
@@ -34,6 +36,8 @@ interface Bundle {
 export class Dashboard {
   protected readonly api = inject(Api);
   protected readonly query = signal<QueryState>({
+    symbol: 'BTCUSDT',
+    interval: '15m',
     strategy: 'TREND_V1',
     execution_mode: 'LIVE',
     direction: '',
@@ -51,6 +55,15 @@ export class Dashboard {
   protected readonly analysis = computed(() => this.bundle()?.analysis.data ?? null);
   protected readonly source = computed(() => this.bundle()?.candles.meta['source']);
   protected readonly indicators = computed(() => this.analysis()?.snapshot.indicators ?? null);
+  protected readonly hourlyConflict = computed(() => {
+    const a = this.analysis();
+    return (
+      !!a &&
+      ['UP', 'DOWN'].includes(a.decision.direction) &&
+      ['UP', 'DOWN'].includes(a.hourly?.context ?? '') &&
+      a.decision.direction !== a.hourly?.context
+    );
+  });
   protected readonly latestCandle = computed(() => this.bundle()?.candles.data.at(-1));
   protected readonly indicatorCards = computed(() => [
     {
@@ -87,20 +100,20 @@ export class Dashboard {
           this.loading.set(true);
           this.error.set('');
           const context = {
-            symbol: 'BTCUSDT',
-            interval: '15m',
+            symbol: q.symbol,
+            interval: q.interval,
             strategy: q.strategy,
             execution_mode: q.execution_mode,
           };
           return timer(0, 5000).pipe(
             exhaustMap(() =>
               forkJoin({
-                analysis: this.api.get<AnalysisData | null>('/symbols/BTCUSDT/analysis', {
+                analysis: this.api.get<AnalysisData | null>(`/symbols/${q.symbol}/analysis`, {
                   ...context,
                   ...(q.decision_id ? { decision_id: q.decision_id } : {}),
                 }),
-                candles: this.api.get<Candle[]>('/symbols/BTCUSDT/candles', {
-                  interval: '15m',
+                candles: this.api.get<Candle[]>(`/symbols/${q.symbol}/candles`, {
+                  interval: q.interval,
                   limit: 200,
                   ...(q.reference_to ? { to: q.reference_to, include_current: 'false' } : {}),
                 }),
@@ -137,6 +150,10 @@ export class Dashboard {
       });
   }
   protected change(patch: Partial<QueryState>) {
+    // Clear the old coin/timeframe synchronously before Angular renders the new labels.
+    this.bundle.set(null);
+    this.loading.set(true);
+    this.error.set('');
     this.query.update((q) => ({
       ...q,
       ...patch,

@@ -105,19 +105,19 @@ def store_candles(engine, values, *, origin="BACKFILL", max_live_delay_seconds=3
     return inserted
 
 
-def continuity(open_times, start_ms, end_ms):
+def continuity(open_times, start_ms, end_ms, *, step_ms=STEP_MS):
     cursor, gaps = start_ms, []
     for value in sorted(set(open_times)):
         if value > cursor:
             gaps.append({"from_ms": cursor, "to_ms_exclusive": value})
-        cursor = value + STEP_MS
+        cursor = value + step_ms
     if cursor < end_ms:
         gaps.append({"from_ms": cursor, "to_ms_exclusive": end_ms})
     contiguous_end = gaps[0]["from_ms"] if gaps else end_ms
     return dict(
-        expected=(end_ms - start_ms) // STEP_MS,
+        expected=(end_ms - start_ms) // step_ms,
         stored=len(set(open_times)),
-        missing=sum((gap["to_ms_exclusive"] - gap["from_ms"]) // STEP_MS for gap in gaps),
+        missing=sum((gap["to_ms_exclusive"] - gap["from_ms"]) // step_ms for gap in gaps),
         gaps=gaps,
-        watermark_ms=contiguous_end - STEP_MS if contiguous_end > start_ms else None,
+        watermark_ms=contiguous_end - step_ms if contiguous_end > start_ms else None,
     )

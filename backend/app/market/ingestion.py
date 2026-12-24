@@ -4,13 +4,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.market.contexts import history_key, stream_key, validate_context
 from app.market.health import history_snapshot
 from app.market.models import Candle, CurrentCandle, MarketSymbol, StreamConnection, SyncState
 from app.market.normalize import (
     HISTORY_INTERVAL,
-    HISTORY_KEY,
     HISTORY_SYMBOL,
-    STREAM_KEY,
     normalize_candle,
     timestamp,
 )
@@ -18,12 +17,22 @@ from app.market.storage import save_state, store_candles
 
 
 def connection_state(
-    engine, state, *, received_at=None, source_ms=None, error_code=None, connected=False
+    engine,
+    state,
+    *,
+    received_at=None,
+    source_ms=None,
+    error_code=None,
+    connected=False,
+    symbol=HISTORY_SYMBOL,
+    interval=HISTORY_INTERVAL,
 ):
     with Session(engine) as session, session.begin():
-        row = session.get(StreamConnection, STREAM_KEY)
+        row = session.get(StreamConnection, stream_key(symbol, interval))
         if row is None:
-            row = StreamConnection(stream_key=STREAM_KEY, state=state, reconnect_count=0)
+            row = StreamConnection(
+                stream_key=stream_key(symbol, interval), state=state, reconnect_count=0
+            )
             session.add(row)
         row.state, row.error_code = state, error_code
         now = received_at or datetime.now(UTC)
@@ -42,12 +51,17 @@ def connection_state(
             )
 
 
-def refresh_history_state(engine, source_ms, *, grace_seconds=0):
+def refresh_history_state(
+    engine, source_ms, *, grace_seconds=0, symbol=HISTORY_SYMBOL, interval=HISTORY_INTERVAL
+):
+    key = history_key(symbol, interval)
     with Session(engine) as session:
-        previous = session.get(SyncState, HISTORY_KEY)
+        previous = session.get(SyncState, key)
         if previous and previous.source_as_of:
             source_ms = max(source_ms, round(previous.source_as_of.timestamp() * 1000))
-        summary = history_snapshot(session, source_ms, grace_seconds=grace_seconds)
+        summary = history_snapshot(
+            session, source_ms, grace_seconds=grace_seconds, symbol=symbol, interval=interval
+        )
     status = "COMPLETE"
     if summary["pending_corrections"]:
         status = "CORRECTION_REQUIRED"
@@ -55,7 +69,7 @@ def refresh_history_state(engine, source_ms, *, grace_seconds=0):
         status = "INCOMPLETE"
     save_state(
         engine,
-        HISTORY_KEY,
+        key,
         source_ms=source_ms,
         status=status,
         details=summary,
@@ -111,11 +125,11 @@ def store_preview(engine, values, event_ms, last_trade_id, received_at):
 def process_event(engine, event, settings, *, received_at=None):
     received_at = received_at or datetime.now(UTC)
     kline = event["k"]
+    symbol, interval = event.get("s"), kline.get("i")
+    validate_context(symbol, interval)
     if (
         event.get("e") != "kline"
-        or event.get("s") != HISTORY_SYMBOL
-        or kline.get("s") != HISTORY_SYMBOL
-        or kline.get("i") != HISTORY_INTERVAL
+        or kline.get("s") != symbol
         or type(kline.get("x")) is not bool
         or event.get("st", 1) != 1
     ):
@@ -128,7 +142,7 @@ def process_event(engine, event, settings, *, received_at=None):
     with Session(engine) as session:
         symbol_id = session.scalar(
             select(MarketSymbol.id).where(
-                MarketSymbol.symbol == HISTORY_SYMBOL,
+                MarketSymbol.symbol == symbol,
                 MarketSymbol.market == "USD_M_FUTURES",
                 MarketSymbol.exchange == "BINANCE",
                 MarketSymbol.eligible.is_(True),
@@ -138,7 +152,7 @@ def process_event(engine, event, settings, *, received_at=None):
     if symbol_id is None:
         raise ValueError("SYMBOL_NOT_READY")
     raw = [start, kline["o"], kline["h"], kline["l"], kline["c"], kline["v"], end - 1, kline["q"]]
-    values = normalize_candle(raw, symbol_id, max(event_ms, end))
+    values = normalize_candle(raw, symbol_id, max(event_ms, end), interval=interval)
     if kline["x"]:
         inserted = store_candles(
             engine,
@@ -146,14 +160,21 @@ def process_event(engine, event, settings, *, received_at=None):
             origin="STREAM",
             max_live_delay_seconds=settings.max_live_delay_seconds,
         )
-        refresh_history_state(engine, event_ms)
+        refresh_history_state(engine, event_ms, symbol=symbol, interval=interval)
         result = dict(closed=True, inserted=inserted)
     else:
         result = dict(
             closed=False,
             updated=store_preview(engine, values, event_ms, int(kline["L"]), received_at),
         )
-    connection_state(engine, "CONNECTED", received_at=received_at, source_ms=event_ms)
+    connection_state(
+        engine,
+        "CONNECTED",
+        received_at=received_at,
+        source_ms=event_ms,
+        symbol=symbol,
+        interval=interval,
+    )
     return result
 
 

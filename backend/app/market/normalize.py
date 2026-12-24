@@ -3,6 +3,8 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
+from app.market.contexts import INTERVAL_MS, SYMBOLS
+
 STEP_MS = 900_000
 CLOCK_SKEW_SECONDS = 5
 HISTORY_SYMBOL = "BTCUSDT"
@@ -62,7 +64,7 @@ def normalize_symbol(raw, source_ms, underlying_types, excluded):
         status=raw["status"],
         underlying_type=raw.get("underlyingType", "UNKNOWN"),
         eligible=eligible,
-        supported=eligible and symbol == HISTORY_SYMBOL,
+        supported=eligible and symbol in SYMBOLS,
         tick_size=decimal_value(filters["PRICE_FILTER"]["tickSize"], positive=True),
         step_size=decimal_value(filters["LOT_SIZE"]["stepSize"], positive=True),
         source_as_of=timestamp(source_ms),
@@ -85,11 +87,14 @@ def normalize_ticker(raw, symbol_id, batch_id):
     )
 
 
-def normalize_candle(raw, symbol_id, server_ms):
+def normalize_candle(raw, symbol_id, server_ms, *, interval=HISTORY_INTERVAL):
+    if interval not in INTERVAL_MS:
+        raise ValueError("UNSUPPORTED_INTERVAL")
+    step_ms = INTERVAL_MS[interval]
     if len(raw) < 8:
         raise ValueError("INVALID_CANDLE_SHAPE")
     start, end = int(raw[0]), int(raw[6]) + 1
-    if start % STEP_MS or end - start != STEP_MS:
+    if start % step_ms or end - start != step_ms:
         raise ValueError("INVALID_CANDLE_TIME")
     if end > server_ms:
         return None  # Preview is never stored in the canonical closed-candle table.
@@ -113,7 +118,7 @@ def normalize_candle(raw, symbol_id, server_ms):
     )
     return dict(
         symbol_id=symbol_id,
-        interval=HISTORY_INTERVAL,
+        interval=interval,
         open_time=timestamp(start),
         end_time=timestamp(end),
         **values,

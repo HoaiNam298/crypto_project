@@ -150,8 +150,8 @@ def test_query_allowlist_and_time_boundaries(auth_app):
     with TestClient(app, base_url=ORIGIN) as client:
         assert login(client).status_code == 200
         for params in (
-            {"symbol": "ETHUSDT"},
-            {"interval": "1h"},
+            {"symbol": "BNBUSDT"},
+            {"interval": "3m"},
             {"strategy": "UNKNOWN"},
             {"execution_mode": "FAKE"},
             {"execution_mode": "BACKTEST"},
@@ -164,4 +164,4 @@ def test_query_allowlist_and_time_boundaries(auth_app):
             response = client.get("/api/v1/signals", params=params)
             assert response.status_code == 422
             assert response.json()["request_id"] == response.headers["x-request-id"]
-        assert client.get("/api/v1/symbols/ETHUSDT/analysis").status_code == 422
+        assert client.get("/api/v1/symbols/BNBUSDT/analysis").status_code == 422

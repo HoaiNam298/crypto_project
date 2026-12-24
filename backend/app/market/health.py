@@ -3,30 +3,32 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 
 from app.database import Job
+from app.market.contexts import INTERVAL_MS, history_key, stream_key
 from app.market.models import Candle, CandleCorrection, MarketSymbol, StreamConnection, SyncState
 from app.market.normalize import (
     CLOCK_SKEW_SECONDS,
     HISTORY_INTERVAL,
-    HISTORY_KEY,
     HISTORY_SYMBOL,
-    STEP_MS,
-    STREAM_KEY,
 )
 from app.market.storage import continuity
 
 
-def history_snapshot(session, source_ms, *, grace_seconds=0):
+def history_snapshot(
+    session, source_ms, *, grace_seconds=0, symbol=HISTORY_SYMBOL, interval=HISTORY_INTERVAL
+):
+    key = history_key(symbol, interval)
+    step_ms = INTERVAL_MS[interval]
     symbol_id = session.scalar(
         select(MarketSymbol.id).where(
-            MarketSymbol.symbol == HISTORY_SYMBOL,
+            MarketSymbol.symbol == symbol,
             MarketSymbol.exchange == "BINANCE",
             MarketSymbol.market == "USD_M_FUTURES",
         )
     )
-    state = session.get(SyncState, HISTORY_KEY)
-    scope = [Candle.symbol_id == symbol_id, Candle.interval == HISTORY_INTERVAL]
+    state = session.get(SyncState, key)
+    scope = [Candle.symbol_id == symbol_id, Candle.interval == interval]
     first = session.scalar(select(func.min(Candle.open_time)).where(*scope))
-    end_ms = (source_ms - grace_seconds * 1000) // STEP_MS * STEP_MS
+    end_ms = (source_ms - grace_seconds * 1000) // step_ms * step_ms
     start_ms = round(first.timestamp() * 1000) if first else end_ms
     if state and state.details.get("start_ms") is not None:
         start_ms = min(start_ms, state.details["start_ms"])
@@ -45,7 +47,9 @@ def history_snapshot(session, source_ms, *, grace_seconds=0):
         .where(*scope, CandleCorrection.status == "PENDING_REVIEW")
     )
     latest = session.scalar(select(func.max(Candle.end_time)).where(*scope))
-    result = continuity([round(t.timestamp() * 1000) for t in opens], start_ms, end_ms)
+    result = continuity(
+        [round(t.timestamp() * 1000) for t in opens], start_ms, end_ms, step_ms=step_ms
+    )
     result.update(
         start_ms=start_ms,
         end_ms_exclusive=end_ms,
@@ -56,12 +60,16 @@ def history_snapshot(session, source_ms, *, grace_seconds=0):
     return result
 
 
-def source_health(session, settings, *, now=None):
+def source_health(session, settings, *, now=None, symbol=HISTORY_SYMBOL, interval=HISTORY_INTERVAL):
     now = now or datetime.now(UTC)
     history = history_snapshot(
-        session, round(now.timestamp() * 1000), grace_seconds=settings.max_live_delay_seconds
+        session,
+        round(now.timestamp() * 1000),
+        grace_seconds=settings.max_live_delay_seconds,
+        symbol=symbol,
+        interval=interval,
     )
-    source = session.get(StreamConnection, STREAM_KEY)
+    source = session.get(StreamConnection, stream_key(symbol, interval))
     quality = "INCOMPLETE"
     if history["initialized"] and not history["missing"] and not history["pending_corrections"]:
         fresh = (
@@ -90,6 +98,20 @@ def source_health(session, settings, *, now=None):
         queued_analysis_jobs=session.scalar(
             select(func.count())
             .select_from(Job)
-            .where(Job.kind == "ANALYZE_CANDLE", Job.status == "QUEUED")
+            .where(
+                Job.kind == "ANALYZE_CANDLE",
+                Job.status == "QUEUED",
+                Job.payload["interval"].astext == interval,
+                Job.payload["symbol_id"].astext
+                == str(
+                    session.scalar(
+                        select(MarketSymbol.id).where(
+                            MarketSymbol.symbol == symbol,
+                            MarketSymbol.exchange == "BINANCE",
+                            MarketSymbol.market == "USD_M_FUTURES",
+                        )
+                    )
+                ),
+            )
         ),
     )

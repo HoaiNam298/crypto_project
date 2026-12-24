@@ -7,10 +7,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.market.contexts import INTERVAL_MS, SYMBOLS, history_key
 from app.market.health import source_health
 from app.market.models import Candle, CurrentCandle, MarketSymbol, SyncState, TickerSnapshot
-from app.market.normalize import HISTORY_INTERVAL, HISTORY_SYMBOL, decimal_text
-from app.market.sync import HISTORY_KEY
+from app.market.normalize import HISTORY_INTERVAL, decimal_text
 
 TICKER_STALE_SECONDS = 120  # Provisional display threshold; live refresh is implemented in T06.
 
@@ -76,7 +76,9 @@ def market_router(engine, settings):
                             else "STALE",
                             window_open_time=ticker.window_open_time.isoformat(),
                             supported=symbol.supported,
-                            supported_intervals=[HISTORY_INTERVAL] if symbol.supported else [],
+                            supported_intervals=list(INTERVAL_MS)
+                            if symbol.supported and symbol.symbol in SYMBOLS
+                            else [],
                         )
                     )
             fresh = bool(
@@ -119,8 +121,10 @@ def market_router(engine, settings):
         to_time: datetime | None = Query(None, alias="to"),
         include_current: bool = True,
     ):
-        if symbol != HISTORY_SYMBOL or interval != HISTORY_INTERVAL:
-            return failure(request, "UNSUPPORTED_HISTORY", "T05 supports BTCUSDT 15m only.")
+        if symbol not in SYMBOLS or interval not in INTERVAL_MS:
+            return failure(
+                request, "UNSUPPORTED_HISTORY", "Supported analysis: BTCUSDT/ETHUSDT, 15m/1h."
+            )
         if any(value is not None and value.tzinfo is None for value in [from_time, to_time]):
             return failure(request, "TIMEZONE_REQUIRED", "Use a timestamp with UTC offset.")
         if from_time and to_time and from_time >= to_time:
@@ -145,8 +149,8 @@ def market_router(engine, settings):
                     session.scalars(query.order_by(Candle.open_time.desc()).limit(limit)).all()
                 )
             )
-            state = session.get(SyncState, HISTORY_KEY)
-            market = source_health(session, settings)
+            state = session.get(SyncState, history_key(symbol, interval))
+            market = source_health(session, settings, symbol=symbol, interval=interval)
             data = [
                 dict(
                     open_time=c.open_time.isoformat(),

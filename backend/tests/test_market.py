@@ -134,7 +134,7 @@ def test_ranking_numeric_filter_precision_and_pagination(migrated_db):
         assert len(candles["data"]) == 3
         assert candles["data"][0]["open_time"] < candles["data"][1]["open_time"]
         assert candles["data"][0]["volume"] == "0.12345678"
-        assert client.get("/api/v1/symbols/ETHUSDT/candles").status_code == 422
+        assert client.get("/api/v1/symbols/BNBUSDT/candles").status_code == 422
         assert client.get("/api/v1/symbols/BTCUSDT/candles?from=2026-01-01").status_code == 422
     with Session(engine) as session:
         assert (

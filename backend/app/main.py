@@ -15,6 +15,7 @@ from app.auth.service import AuthBackend, AuthError
 from app.config import Settings
 from app.database import AppMetadata, WorkerHeartbeat, make_engine
 from app.decisions.routes import decision_router
+from app.market.contexts import CONTEXTS
 from app.market.health import source_health
 from app.market.models import Candle
 from app.market.routes import market_router
@@ -76,7 +77,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             database_now = session.scalar(select(func.clock_timestamp()))
             has_history = session.scalar(select(Candle.id).limit(1)) is not None
-            market = source_health(session, config)
+            contexts = [
+                dict(
+                    symbol=symbol,
+                    interval=interval,
+                    **source_health(session, config, symbol=symbol, interval=interval),
+                )
+                for symbol, interval in CONTEXTS
+            ]
+            market = next(
+                row for row in contexts if row["symbol"] == "BTCUSDT" and row["interval"] == "15m"
+            )
         worker_ready = (
             heartbeat is not None and 0 <= (database_now - heartbeat).total_seconds() <= 30
         )
@@ -86,11 +97,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "worker": "ready" if worker_ready else "waiting",
             "worker_last_seen_at": heartbeat.isoformat() if heartbeat else None,
             "market_data": (
-                "continuous" if market["quality_status"] == "FRESH" else "historical_only"
+                "continuous"
+                if all(row["quality_status"] == "FRESH" for row in contexts)
+                else "historical_only"
             )
             if has_history
             else "not_initialized",
             "market": market,
+            "contexts": contexts,
         }
 
     def unavailable(request: Request):

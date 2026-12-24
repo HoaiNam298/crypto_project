@@ -14,16 +14,16 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
 from app.decisions.evaluator import evaluate_one
 from app.decisions.service import process_one
+from app.market.contexts import CONTEXTS, history_key, websocket_url
 from app.market.ingestion import connection_state, process_event
 from app.market.models import SyncState
-from app.market.normalize import HISTORY_KEY
+from app.market.normalize import HISTORY_INTERVAL, HISTORY_SYMBOL
 from app.market.provider import BinanceRest, ProviderError
 from app.market.recovery import recover_once
 from app.market.storage import save_state
 from app.market.sync import sync_symbols, sync_tickers
 
 logger = logging.getLogger("crypto.ingest")
-WS_URL = "wss://fstream.binance.com/market/ws/btcusdt@kline_15m"
 LEADER_KEY = 60615001
 
 
@@ -86,46 +86,75 @@ async def market_loop(engine, settings, stop):
         await wait(stop, settings.market_refresh_seconds)
 
 
-async def repair_loop(engine, settings, stop, ready):
+async def repair_loop(
+    engine, settings, stop, ready, symbol=HISTORY_SYMBOL, interval=HISTORY_INTERVAL
+):
     while not stop.is_set():
         await wait(stop, settings.recovery_interval_seconds)
         if ready.is_set() and not stop.is_set():
             try:
-                result = await io(recover_once, engine, BinanceRest(), settings, periodic=True)
+                result = await io(
+                    recover_once,
+                    engine,
+                    BinanceRest(),
+                    settings,
+                    periodic=True,
+                    symbol=symbol,
+                    interval=interval,
+                )
                 logger.info(
-                    "history_verified missing=%s inserted=%s",
+                    "history_verified symbol=%s interval=%s missing=%s inserted=%s",
+                    symbol,
+                    interval,
                     result.get("missing"),
                     result.get("inserted"),
                 )
             except (ProviderError, ValueError, KeyError, TypeError, OverflowError):
                 await io(
-                    save_state, engine, HISTORY_KEY, status="ERROR", error_code="RECOVERY_FAILED"
+                    save_state,
+                    engine,
+                    history_key(symbol, interval),
+                    status="ERROR",
+                    error_code="RECOVERY_FAILED",
                 )
-                logger.warning("history_recovery_failed")
+                logger.warning("history_recovery_failed symbol=%s interval=%s", symbol, interval)
 
 
-async def stream_loop(engine, settings, stop, ready):
+async def stream_loop(
+    engine, settings, stop, ready, symbol=HISTORY_SYMBOL, interval=HISTORY_INTERVAL
+):
     failures = 0
     loop = asyncio.get_running_loop()
     while not stop.is_set():
-        await io(connection_state, engine, "CONNECTING")
+        await io(connection_state, engine, "CONNECTING", symbol=symbol, interval=interval)
         try:
             async with connect(
-                WS_URL,
+                websocket_url(symbol, interval),
                 open_timeout=10,
                 close_timeout=3,
                 ping_interval=20,
                 ping_timeout=20,
                 max_queue=1024,
             ) as websocket:
-                await io(connection_state, engine, "BACKFILLING", connected=True)
-                result = await io(recover_once, engine, BinanceRest(), settings)
+                await io(
+                    connection_state,
+                    engine,
+                    "BACKFILLING",
+                    connected=True,
+                    symbol=symbol,
+                    interval=interval,
+                )
+                result = await io(
+                    recover_once, engine, BinanceRest(), settings, symbol=symbol, interval=interval
+                )
                 logger.info(
-                    "history_recovered missing=%s inserted=%s",
+                    "history_recovered symbol=%s interval=%s missing=%s inserted=%s",
+                    symbol,
+                    interval,
                     result.get("missing"),
                     result.get("inserted"),
                 )
-                await io(connection_state, engine, "CONNECTED")
+                await io(connection_state, engine, "CONNECTED", symbol=symbol, interval=interval)
                 ready.set()
                 last_valid, last_flush, last_warning = loop.time(), 0, 0
                 while not stop.is_set():
@@ -137,6 +166,8 @@ async def stream_loop(engine, settings, stop, ready):
                         continue
                     try:
                         event = json.loads(message)
+                        if event.get("s") != symbol or event.get("k", {}).get("i") != interval:
+                            raise ValueError("STREAM_CONTEXT_MISMATCH")
                         closed = event["k"]["x"]
                         if (
                             closed is False
@@ -146,10 +177,17 @@ async def stream_loop(engine, settings, stop, ready):
                         result = await io(process_event, engine, event, settings)
                         last_flush, last_valid, failures = loop.time(), loop.time(), 0
                         if result["closed"]:
-                            logger.info("closed_candle_saved inserted=%s", result["inserted"])
+                            logger.info(
+                                "closed_candle_saved symbol=%s interval=%s inserted=%s",
+                                symbol,
+                                interval,
+                                result["inserted"],
+                            )
                     except (ValueError, KeyError, TypeError, OverflowError):
                         if loop.time() - last_warning >= 5:
-                            logger.warning("source_event_rejected")
+                            logger.warning(
+                                "source_event_rejected symbol=%s interval=%s", symbol, interval
+                            )
                             last_warning = loop.time()
         except asyncio.CancelledError:
             raise
@@ -165,7 +203,9 @@ async def stream_loop(engine, settings, stop, ready):
             OverflowError,
         ):
             failures += 1
-            logger.warning("source_disconnected attempt=%s", failures)
+            logger.warning(
+                "source_disconnected symbol=%s interval=%s attempt=%s", symbol, interval, failures
+            )
         finally:
             ready.clear()
             await io(
@@ -173,6 +213,8 @@ async def stream_loop(engine, settings, stop, ready):
                 engine,
                 "DISCONNECTED",
                 error_code=None if stop.is_set() else "SOURCE_DISCONNECTED",
+                symbol=symbol,
+                interval=interval,
             )
         await wait(stop, min(30, 2 ** min(failures, 4)) + random.random())
 
@@ -188,33 +230,76 @@ async def run_pipeline(engine, settings, stop, leader, heartbeat):
             heartbeat(engine)
             await wait(stop, settings.worker_interval_seconds)
 
-    async def analysis_loop():
+    bootstrap_done = asyncio.Event()
+
+    async def analysis_loop(symbol, interval):
+        await bootstrap_done.wait()
         while not stop.is_set():
-            worked = await io(process_one, engine, f"market-worker:{backend_pid}")
+            worked = await io(
+                process_one,
+                engine,
+                f"market-worker:{backend_pid}:{symbol}:{interval}",
+                symbol=symbol,
+                interval=interval,
+            )
             if not worked:
                 await wait(stop, 1)
             else:
                 await asyncio.sleep(0)
 
-    async def evaluation_loop():
+    async def evaluation_loop(symbol, interval):
         while not stop.is_set():
             try:
-                worked = await io(evaluate_one, engine)
+                worked = await io(evaluate_one, engine, symbol=symbol, interval=interval)
             except (ValueError, KeyError, TypeError):
                 logger.warning("evaluation_policy_or_input_error")
                 worked = False
             await wait(stop, 0.05 if worked else 1)
 
-    ready = asyncio.Event()
+    async def sources_loop():
+        for symbol, interval in CONTEXTS:
+            try:
+                await io(
+                    recover_once, engine, BinanceRest(), settings, symbol=symbol, interval=interval
+                )
+            except (ProviderError, ValueError, KeyError, TypeError, OverflowError):
+                await io(
+                    save_state,
+                    engine,
+                    history_key(symbol, interval),
+                    status="ERROR",
+                    error_code="BOOTSTRAP_FAILED",
+                )
+                logger.warning("context_bootstrap_failed symbol=%s interval=%s", symbol, interval)
+        bootstrap_done.set()
+        streams = []
+        for symbol, interval in CONTEXTS:
+            ready = asyncio.Event()
+            streams.extend(
+                [
+                    asyncio.create_task(
+                        stream_loop(engine, settings, stop, ready, symbol, interval)
+                    ),
+                    asyncio.create_task(
+                        repair_loop(engine, settings, stop, ready, symbol, interval)
+                    ),
+                ]
+            )
+        try:
+            await asyncio.gather(*streams)
+        finally:
+            for task in streams:
+                task.cancel()
+            await asyncio.gather(*streams, return_exceptions=True)
+
     tasks = [
         asyncio.create_task(coro)
         for coro in [
             pulse(),
-            analysis_loop(),
-            evaluation_loop(),
+            *[analysis_loop(symbol, interval) for symbol, interval in CONTEXTS],
+            *[evaluation_loop(symbol, interval) for symbol, interval in CONTEXTS],
             market_loop(engine, settings, stop),
-            repair_loop(engine, settings, stop, ready),
-            stream_loop(engine, settings, stop, ready),
+            sources_loop(),
         ]
     ]
     stopping = asyncio.create_task(stop.wait())
