@@ -1,0 +1,20 @@
+from alembic import context
+from app.config import Settings
+from app.database import Base, make_engine
+from app.market import models  # noqa: F401
+
+target_metadata = Base.metadata
+
+
+def run():
+    engine = make_engine(Settings())
+    try:
+        with engine.connect() as connection:
+            context.configure(connection=connection, target_metadata=target_metadata)
+            with context.begin_transaction():
+                context.run_migrations()
+    finally:
+        engine.dispose()
+
+
+run()

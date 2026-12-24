@@ -1,0 +1,25 @@
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Local dependencies
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.angular/
+dist/
+coverage/
+*.egg-info/
+*.log
+.artifacts/
+
+# Local project documents and exploratory experiments
+/BRD_URD_Crypto_Analysis_AI_v1.1.docx
+/spikes/
+
+# Manual network-disruption check (local use only)
+/scripts/smoke_network_outage.py

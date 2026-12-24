@@ -1,0 +1,49 @@
+<main>
+  <header><span class="brand">CRYPTO ANALYSIS</span><span class="environment">Local</span></header>
+  <section class="intro">
+    <p class="eyebrow">KHÔNG GIAN PHÂN TÍCH THỊ TRƯỜNG</p>
+    <h1>Nền tảng đã bắt đầu.<br>Dữ liệu sẽ là bước tiếp theo.</h1>
+    <p>Theo dõi trạng thái khởi tạo trước khi khám phá phân tích BTC và ETH.</p>
+  </section>
+  <section class="services" aria-label="Trạng thái hệ thống" aria-live="polite">
+    @if (loading()) {
+      <p>Đang kiểm tra kết nối…</p>
+    } @else if (status(); as current) {
+      <article><span>Backend</span><strong class="ready">● Sẵn sàng</strong></article>
+      <article><span>Database</span><strong class="ready">● Sẵn sàng</strong></article>
+      <article><span>Worker</span>
+        <strong [class.ready]="current.data.worker === 'ready'">
+          {{ current.data.worker === 'ready' ? '● Đang hoạt động' : '○ Chưa có heartbeat mới' }}
+        </strong>
+      </article>
+      <article class="source-status"><span>Nguồn thị trường · BTC 15m</span>
+        <strong [class.ready]="current.data.market.quality_status === 'FRESH'">
+          {{ current.data.market.quality_status === 'FRESH' ? '● Dữ liệu mới' :
+             current.data.market.quality_status === 'INCOMPLETE' ? '○ Chuỗi nến chưa đầy đủ' : '○ Nguồn chậm / mất kết nối' }}
+        </strong>
+        <p>{{ current.data.market.connection_state }} · Thiếu {{ current.data.market.missing_candles }} nến</p>
+        @if (current.data.market.last_event_at) {
+          <p>Sự kiện nguồn: {{ current.data.market.last_event_at | date:'HH:mm:ss dd/MM/yyyy':'+0700' }} (UTC+7)</p>
+        }
+        <p>{{ current.data.market.queued_analysis_jobs }} công việc chờ bộ phân tích; chưa có nhận định.</p>
+      </article>
+      <p class="timestamp">Kiểm tra lúc {{ current.meta.as_of | date:'HH:mm:ss dd/MM/yyyy':'+0700' }} (UTC+7)</p>
+    } @else {
+      <p class="error">Chưa kết nối được hệ thống. Kiểm tra backend và database; trang sẽ tự thử lại.</p>
+    }
+  </section>
+  <section class="empty">
+    @if (status()?.data?.market_data === 'continuous') {
+      <h2>Dữ liệu đang được cập nhật</h2>
+      <p>Nến đang hình thành và nến đóng đã được lưu riêng. Chỉ báo, biểu đồ phân tích và nhận định chưa được triển khai.</p>
+    } @else if (status()?.data?.market_data === 'historical_only') {
+      <h2>Đã nhập dữ liệu lịch sử</h2>
+      <p>Nến đã được lưu. Xem trạng thái nguồn ở trên; bộ phân tích chưa tạo chỉ báo hoặc nhận định.</p>
+    } @else {
+      <h2>Chưa có dữ liệu phân tích</h2>
+      <p>Chưa có kết quả phân tích để hiển thị. Trang hiện chưa cung cấp chỉ báo hoặc nhận định.</p>
+    }
+    <div class="scope"><span>BTCUSDT</span><span>ETHUSDT</span><span>15m · 1h</span></div>
+  </section>
+  <footer>Phân tích có thể kiểm chứng · Không cam kết lợi nhuận</footer>
+</main>

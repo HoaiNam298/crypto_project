@@ -1,0 +1,9 @@
+*
+!backend/
+!backend/**
+!alembic.ini
+!pyproject.toml
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*
