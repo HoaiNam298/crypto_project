@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     auth_seed_admin_password: SecretStr = SecretStr("")
     auth_seed_user_email: str = "user@local.test"
     auth_seed_user_password: SecretStr = SecretStr("")
+    backtest_max_references: int = Field(default=20000, ge=1, le=100000)
+    backtest_daily_user: int = Field(default=10, ge=1, le=1000)
+    backtest_daily_total: int = Field(default=40, ge=1, le=10000)
+    backtest_active_total: int = Field(default=4, ge=1, le=100)
+    backtest_timeout_seconds: int = Field(default=600, ge=10, le=3600)
 
     @property
     def allowed_origins(self):

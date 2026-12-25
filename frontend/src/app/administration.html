@@ -1,0 +1,293 @@
+<main class="workspace-page">
+  <h1 class="page-title">Quản trị</h1>
+  <p class="muted">
+    Cặp phân tích, phiên bản bất biến, đồng bộ và audit. Mọi thao tác thay đổi đều kiểm tra quyền
+    tại backend.
+  </p>
+  <div class="actions">
+    @for (
+      t of [
+        { id: 'symbols', label: 'Cặp & đồng bộ' },
+        { id: 'versions', label: 'Phiên bản' },
+        { id: 'jobs', label: 'Công việc' },
+        { id: 'audit', label: 'Audit' },
+      ];
+      track t.id
+    ) {
+      <button [class.selected]="tab === t.id" (click)="select(t.id)">{{ t.label }}</button>
+    }
+  </div>
+  @if (error) {
+    <p role="alert" class="notice error">{{ error }}</p>
+  }
+  @if (notice) {
+    <p role="status" class="notice success">{{ notice }}</p>
+  }
+  @switch (tab) {
+    @case ('symbols') {
+      @for (row of rows; track row.symbol) {
+        <section class="panel">
+          <h2>
+            {{ row.symbol }} <span class="tag">{{ row.initialization_status }}</span>
+          </h2>
+          <p>
+            {{ row.status }} · {{ row.analysis_enabled ? 'Đã bật phân tích' : 'Đã tạm dừng' }} ·
+            {{ row.eligible ? 'Nguồn hợp lệ' : 'Nguồn không còn hợp lệ' }}
+          </p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Khung</th>
+                  <th>Nến đã đóng</th>
+                  <th>Kết nối / chất lượng</th>
+                  <th>Gap / correction</th>
+                  <th>Job chờ</th>
+                  <th>Nguồn mới nhất · UTC+7</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of row.contexts; track c.interval) {
+                  <tr>
+                    <td>{{ c.interval }}</td>
+                    <td>{{ c.candles }} / tối thiểu 250</td>
+                    <td>{{ c.connection_state }} · {{ c.quality_status }}</td>
+                    <td>{{ c.missing_candles }} / {{ c.pending_corrections }}</td>
+                    <td>{{ c.queued_analysis_jobs }}</td>
+                    <td>{{ c.last_event_at | date: 'HH:mm:ss dd/MM' : '+0700' }}</td>
+                    <td>
+                      <button
+                        [disabled]="busy || !row.analysis_enabled"
+                        (click)="sync(row.symbol, c.interval)"
+                      >
+                        Đồng bộ {{ c.interval }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="actions">
+            <button
+              [disabled]="busy || (!row.eligible && !row.analysis_enabled)"
+              (click)="toggle(row)"
+            >
+              {{ row.analysis_enabled ? 'Tạm dừng ' + row.symbol : 'Bật phân tích ' + row.symbol }}
+            </button>
+          </div>
+          <small
+            >Tạm dừng không xóa nến hoặc tín hiệu cũ. Bật cặp thiếu dữ liệu sẽ ở INITIALIZING; không
+            tạo tín hiệu hợp lệ từ dữ liệu chưa đủ.</small
+          >
+        </section>
+      } @empty {
+        <p class="panel empty">Chưa có metadata cặp. Worker cần đồng bộ danh mục.</p>
+      }
+    }
+    @case ('versions') {
+      <section class="panel">
+        <h2>Tạo revision triển khai</h2>
+        <p class="muted">
+          Sao chép nguyên tham số của một công thức v1 đã duyệt thành mã phiên bản bất biến. Không
+          chỉnh tham số hoặc gọi đây là chiến lược mới tốt hơn. Thay công thức cần quy trình nghiên
+          cứu/version riêng.
+        </p>
+        <form class="toolbar" (ngSubmit)="createRevision()">
+          <label
+            >Mã revision<input
+              aria-label="Mã revision"
+              name="key"
+              [(ngModel)]="revision.key"
+              pattern="[A-Z][A-Z0-9_]{3,79}"
+              maxlength="80"
+              required
+              placeholder="TREND_V1_RELEASE_2" /></label
+          ><label
+            >Công thức gốc<select
+              aria-label="Công thức revision"
+              name="template"
+              [(ngModel)]="revision.template"
+            >
+              <option>TREND_V1</option>
+              <option>BASE_PREV_RETURN_V1</option>
+            </select></label
+          ><button type="submit" [disabled]="busy || !revision.key">Tạo revision</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Phiên bản đã định nghĩa</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Phiên bản</th>
+                <th>Loại / nguồn công thức</th>
+                <th>Trạng thái</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows; track row.key) {
+                <tr>
+                  <td>
+                    {{ row.key }}<br /><small>{{ row.digest.slice(0, 16) }}</small>
+                  </td>
+                  <td>{{ row.kind }}<br />{{ row.template ?? '—' }}</td>
+                  <td>{{ row.active ? 'Đang bật' : 'Đã lưu bất biến' }}</td>
+                  <td>
+                    @if (row.template && !row.active) {
+                      <button [disabled]="busy" (click)="activate(row)">
+                        Kích hoạt {{ row.key }}
+                      </button>
+                    }
+                    <details>
+                      <summary>Xem tham số</summary>
+                      <pre>{{ row.manifest | json }}</pre>
+                    </details>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">
+          Kích hoạt có hiệu lực từ giờ máy chủ. Job đã ghim phiên bản, nhận định và báo cáo lịch sử
+          không bị ghi đè.
+        </p>
+      </section>
+    }
+    @case ('jobs') {
+      <section class="panel">
+        <div class="toolbar">
+          <label
+            >Trạng thái<select
+              aria-label="Lọc trạng thái job"
+              [(ngModel)]="status"
+              (ngModelChange)="offset = 0; load()"
+            >
+              <option value="">Tất cả</option>
+              <option>QUEUED</option>
+              <option>RUNNING</option>
+              <option>SUCCESS</option>
+              <option>FAILED</option>
+              <option>CANCELED</option>
+            </select></label
+          ><label
+            >Loại<select
+              aria-label="Lọc loại job"
+              [(ngModel)]="kind"
+              (ngModelChange)="offset = 0; load()"
+            >
+              <option value="">Tất cả</option>
+              <option>ANALYZE_CANDLE</option>
+              <option>SYNC_CONTEXT</option>
+              <option>BACKTEST</option>
+            </select></label
+          ><button (click)="load()" [disabled]="loading">Tải lại</button>
+        </div>
+        <p class="muted">
+          Chỉ hiển thị metadata vận hành của backtest; không mở dữ liệu/kết quả riêng của tài khoản
+          khác.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ID / loại</th>
+                <th>Trạng thái</th>
+                <th>Attempt / ngân sách</th>
+                <th>Lỗi</th>
+                <th>Ngữ cảnh</th>
+                <th>Cập nhật · UTC+7</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows; track row.id) {
+                <tr>
+                  <td>#{{ row.id }} · {{ row.kind }}</td>
+                  <td>{{ row.status }}</td>
+                  <td>{{ row.attempts }} / {{ row.retry_limit }}</td>
+                  <td>{{ row.error_code ?? '—' }}</td>
+                  <td>
+                    {{ row.context?.symbol ?? row.context?.symbol_id ?? 'Riêng tư' }}
+                    {{ row.context?.interval }}
+                  </td>
+                  <td>{{ row.updated_at | date: 'HH:mm:ss dd/MM' : '+0700' }}</td>
+                  <td>
+                    @if (row.can_retry) {
+                      <button (click)="retry(row)" [disabled]="busy">Thử lại #{{ row.id }}</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7" class="empty">Không có công việc theo bộ lọc.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button (click)="page(-1)" [disabled]="!offset || loading">← Trước</button
+          ><small>{{ meta.total ?? 0 }} công việc</small
+          ><button
+            (click)="page(1)"
+            [disabled]="offset + rows.length >= (meta.total ?? 0) || loading"
+          >
+            Sau →
+          </button>
+        </div>
+      </section>
+    }
+    @case ('audit') {
+      <section class="panel">
+        <h2>Lịch sử quản trị bất biến</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời điểm · UTC+7</th>
+                <th>Actor</th>
+                <th>Thao tác / đối tượng</th>
+                <th>Thay đổi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows; track row.id) {
+                <tr>
+                  <td>{{ row.created_at | date: 'HH:mm:ss dd/MM/yyyy' : '+0700' }}</td>
+                  <td>#{{ row.actor_id }}</td>
+                  <td>{{ row.action }} · {{ row.entity }}</td>
+                  <td>
+                    <details>
+                      <summary>Trước / sau</summary>
+                      <pre>{{ row.before | json }}</pre>
+                      <pre>{{ row.after | json }}</pre>
+                    </details>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty">Chưa có thao tác quản trị.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button (click)="page(-1)" [disabled]="!offset || loading">← Trước</button
+          ><small>{{ meta.total ?? 0 }} bản ghi</small
+          ><button
+            (click)="page(1)"
+            [disabled]="offset + rows.length >= (meta.total ?? 0) || loading"
+          >
+            Sau →
+          </button>
+        </div>
+      </section>
+    }
+  }
+</main>

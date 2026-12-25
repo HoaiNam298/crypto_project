@@ -12,9 +12,14 @@ from sqlalchemy.orm import Session
 
 from app.auth.routes import auth_router
 from app.auth.service import AuthBackend, AuthError
+from app.backtests.evaluation_routes import evaluation_router
+from app.backtests.routes import backtest_router
 from app.config import Settings
 from app.database import AppMetadata, WorkerHeartbeat, make_engine
 from app.decisions.routes import decision_router
+from app.knowledge.routes import knowledge_router
+from app.management.routes import management_router
+from app.management.statistics import statistics_router
 from app.market.contexts import CONTEXTS
 from app.market.health import source_health
 from app.market.models import Candle
@@ -135,6 +140,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(market_router(engine, config))
     app.include_router(auth_router(auth))
     app.include_router(decision_router(engine, config, auth))
+    app.include_router(backtest_router(engine, config, auth))
+    app.include_router(evaluation_router(engine, auth))
+    app.include_router(management_router(engine, config, auth))
+    app.include_router(statistics_router(engine, auth))
+    app.include_router(knowledge_router(auth))
 
     @app.get("/health/live")
     def live():

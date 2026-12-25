@@ -7,14 +7,19 @@ from sqlalchemy.orm import Session
 
 from app.database import Job
 from app.decisions.models import AnalysisSnapshot, SignalDecision
-from app.decisions.versions import active_versions, digest, validate_versions
+from app.decisions.versions import digest
 from app.domain.analysis import Bar, analyze, higher_timeframe_context
 from app.jobs import claim_job, finish_job
+from app.management.versions import active_versions, validate_versions
 from app.market.contexts import validate_context
 from app.market.models import Candle, CandleCorrection, MarketSymbol
 
 
 class LeaseLost(Exception):
+    pass
+
+
+class AnalysisPaused(Exception):
     pass
 
 
@@ -52,7 +57,11 @@ def pin_versions(engine, claim):
         job = _locked_job(session, claim)
         payload = dict(job.payload)
         if "analysis_versions" not in payload:
-            payload["analysis_versions"] = active_versions(session)
+            payload["analysis_versions"] = active_versions(
+                session,
+                reference_at=datetime.fromisoformat(payload["reference_time"]),
+                source_origin=payload["source_origin"],
+            )
             job.payload = payload
         validate_versions(session, payload["analysis_versions"])
 
@@ -141,6 +150,8 @@ def persist_claim(engine, claim):
         symbol = session.scalar(
             select(MarketSymbol).where(MarketSymbol.id == reference.symbol_id).with_for_update()
         )
+        if not symbol.supported or not symbol.eligible:
+            raise AnalysisPaused()
         job = _locked_job(session, claim)
         payload = dict(job.payload)
         versions = payload["analysis_versions"]
@@ -269,6 +280,8 @@ def process_one(engine, worker_id, *, symbol=None, interval=None):
         persist_claim(engine, claim)
     except LeaseLost:
         pass  # The current lease holder owns recovery; never acknowledge its job.
+    except AnalysisPaused:
+        finish_job(engine, claim["id"], claim["token"], error_code="SYMBOL_PAUSED")
     except (ValueError, KeyError, TypeError):
         finish_job(
             engine, claim["id"], claim["token"], error_code="ANALYSIS_INPUT_OR_VERSION_ERROR"

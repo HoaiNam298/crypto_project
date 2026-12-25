@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "release_id": "bb5b6640d3e6d2e34e68d2b8500bbe0a566f82c790858cf9b5bcee707bb8a10d",
+  "evidence_status": "EVALUATED",
+  "execution_mode": "BACKTEST",
+  "dataset_version": "2f6a403a1e201646209420f8c2210b7b81e28aa54d64ed711da7adc07438785f",
+  "freeze_at": "2026-12-25T01:27:08.938122+00:00",
+  "published_at": "2026-12-25T01:33:31.945123+00:00",
+  "report_digest": "4dc825bc2058908ac7bb9a5d019d04ba8782706e38a51655c4b841f019814eb0",
+  "method_hash": "3bc4b0fbe96161c0dc2656c00bc427dee6a1302b4ab6f8e38d5be4b6f4c42bc5",
+  "source_archive_sha256": "dbbc907441f334cd25f74abff5e2142fbf83295405e7bd5a2e5649c547e8dacf",
+  "full_report_api": "/api/v1/evaluations/bb5b6640d3e6d2e34e68d2b8500bbe0a566f82c790858cf9b5bcee707bb8a10d",
+  "parameters": {
+    "strategies": [
+      "TREND_V1",
+      "BASE_PREV_RETURN_V1"
+    ],
+    "evaluation": "EVAL_V1",
+    "delta": "0.001",
+    "window": 250,
+    "numeric_precision": 50
+  },
+  "results": [
+    {
+      "split": "validation",
+      "symbol": "BTCUSDT",
+      "interval": "15m",
+      "start": "2025-07-01T00:00:00+00:00",
+      "end": "2025-10-01T00:00:00+00:00",
+      "total_references": 8832,
+      "eligible_count": 8832,
+      "evaluated_count": 8832,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.19214221014492753623188405797101449275362318840580",
+        "status": "DEFINED",
+        "numerator": 1697,
+        "denominator": 8832
+      },
+      "baseline_coverage": {
+        "value": "0.99943387681159420289855072463768115942028985507246",
+        "status": "DEFINED",
+        "numerator": 8827,
+        "denominator": 8832
+      },
+      "trend_hit_rate": {
+        "value": "0.22156747200942840306423099587507365939893930465527",
+        "status": "DEFINED",
+        "numerator": 376,
+        "denominator": 1697
+      },
+      "baseline_hit_rate": {
+        "value": "0.19791548657528038971337940410105358558966806389487",
+        "status": "DEFINED",
+        "numerator": 1747,
+        "denominator": 8827
+      },
+      "common_directed_count": 1696,
+      "trend_common_hit_rate": {
+        "value": "0.22169811320754716981132075471698113207547169811321",
+        "status": "DEFINED",
+        "numerator": 376,
+        "denominator": 1696
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.22405660377358490566037735849056603773584905660377",
+        "status": "DEFINED",
+        "numerator": 380,
+        "denominator": 1696
+      },
+      "result_digest": "4300d82882556d354ebf056cf069f16dff1813f66cedb1a5687c6261025b8fee"
+    },
+    {
+      "split": "validation",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "start": "2025-07-01T00:00:00+00:00",
+      "end": "2025-10-01T00:00:00+00:00",
+      "total_references": 2208,
+      "eligible_count": 2208,
+      "evaluated_count": 2208,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.18614130434782608695652173913043478260869565217391",
+        "status": "DEFINED",
+        "numerator": 411,
+        "denominator": 2208
+      },
+      "baseline_coverage": {
+        "value": "1",
+        "status": "DEFINED",
+        "numerator": 2208,
+        "denominator": 2208
+      },
+      "trend_hit_rate": {
+        "value": "0.32603406326034063260340632603406326034063260340633",
+        "status": "DEFINED",
+        "numerator": 134,
+        "denominator": 411
+      },
+      "baseline_hit_rate": {
+        "value": "0.32246376811594202898550724637681159420289855072464",
+        "status": "DEFINED",
+        "numerator": 712,
+        "denominator": 2208
+      },
+      "common_directed_count": 411,
+      "trend_common_hit_rate": {
+        "value": "0.32603406326034063260340632603406326034063260340633",
+        "status": "DEFINED",
+        "numerator": 134,
+        "denominator": 411
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.34306569343065693430656934306569343065693430656934",
+        "status": "DEFINED",
+        "numerator": 141,
+        "denominator": 411
+      },
+      "result_digest": "111d5cbc7b685f9078192994cc860229ac64365b7bfd5f61bdf312966561b3ec"
+    },
+    {
+      "split": "validation",
+      "symbol": "ETHUSDT",
+      "interval": "15m",
+      "start": "2025-07-01T00:00:00+00:00",
+      "end": "2025-10-01T00:00:00+00:00",
+      "total_references": 8832,
+      "eligible_count": 8832,
+      "evaluated_count": 8832,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.18580163043478260869565217391304347826086956521739",
+        "status": "DEFINED",
+        "numerator": 1641,
+        "denominator": 8832
+      },
+      "baseline_coverage": {
+        "value": "0.99954710144927536231884057971014492753623188405797",
+        "status": "DEFINED",
+        "numerator": 8828,
+        "denominator": 8832
+      },
+      "trend_hit_rate": {
+        "value": "0.33516148689823278488726386349786715417428397318708",
+        "status": "DEFINED",
+        "numerator": 550,
+        "denominator": 1641
+      },
+      "baseline_hit_rate": {
+        "value": "0.32068418667874943362029904848210240144993203443589",
+        "status": "DEFINED",
+        "numerator": 2831,
+        "denominator": 8828
+      },
+      "common_directed_count": 1641,
+      "trend_common_hit_rate": {
+        "value": "0.33516148689823278488726386349786715417428397318708",
+        "status": "DEFINED",
+        "numerator": 550,
+        "denominator": 1641
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.34673979280926264472882388787324801950030469226082",
+        "status": "DEFINED",
+        "numerator": 569,
+        "denominator": 1641
+      },
+      "result_digest": "323a9cfe968a4f9f899fd0461f32df92b1ad998133edd4340ada7356f67b6208"
+    },
+    {
+      "split": "validation",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "start": "2025-07-01T00:00:00+00:00",
+      "end": "2025-10-01T00:00:00+00:00",
+      "total_references": 2208,
+      "eligible_count": 2208,
+      "evaluated_count": 2208,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.18025362318840579710144927536231884057971014492754",
+        "status": "DEFINED",
+        "numerator": 398,
+        "denominator": 2208
+      },
+      "baseline_coverage": {
+        "value": "0.99909420289855072463768115942028985507246376811594",
+        "status": "DEFINED",
+        "numerator": 2206,
+        "denominator": 2208
+      },
+      "trend_hit_rate": {
+        "value": "0.41708542713567839195979899497487437185929648241206",
+        "status": "DEFINED",
+        "numerator": 166,
+        "denominator": 398
+      },
+      "baseline_hit_rate": {
+        "value": "0.39483227561196736174070716228467815049864007252947",
+        "status": "DEFINED",
+        "numerator": 871,
+        "denominator": 2206
+      },
+      "common_directed_count": 398,
+      "trend_common_hit_rate": {
+        "value": "0.41708542713567839195979899497487437185929648241206",
+        "status": "DEFINED",
+        "numerator": 166,
+        "denominator": 398
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.37688442211055276381909547738693467336683417085427",
+        "status": "DEFINED",
+        "numerator": 150,
+        "denominator": 398
+      },
+      "result_digest": "33f613b17db6e494027fd5665d22fa32935a620c3217d6fed5b6383b2d8aed78"
+    },
+    {
+      "split": "final_test",
+      "symbol": "BTCUSDT",
+      "interval": "15m",
+      "start": "2025-10-01T00:00:00+00:00",
+      "end": "2026-01-01T00:00:00+00:00",
+      "total_references": 8832,
+      "eligible_count": 8832,
+      "evaluated_count": 8832,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.17957427536231884057971014492753623188405797101449",
+        "status": "DEFINED",
+        "numerator": 1586,
+        "denominator": 8832
+      },
+      "baseline_coverage": {
+        "value": "0.99932065217391304347826086956521739130434782608696",
+        "status": "DEFINED",
+        "numerator": 8826,
+        "denominator": 8832
+      },
+      "trend_hit_rate": {
+        "value": "0.28877679697351828499369482976040353089533417402270",
+        "status": "DEFINED",
+        "numerator": 458,
+        "denominator": 1586
+      },
+      "baseline_hit_rate": {
+        "value": "0.25300249263539542261500113301608882846136415137095",
+        "status": "DEFINED",
+        "numerator": 2233,
+        "denominator": 8826
+      },
+      "common_directed_count": 1584,
+      "trend_common_hit_rate": {
+        "value": "0.28851010101010101010101010101010101010101010101010",
+        "status": "DEFINED",
+        "numerator": 457,
+        "denominator": 1584
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.27272727272727272727272727272727272727272727272727",
+        "status": "DEFINED",
+        "numerator": 432,
+        "denominator": 1584
+      },
+      "result_digest": "4a0038902e1d96619f8729a1473b20a565216e3572cf4967ca374e406f652b42"
+    },
+    {
+      "split": "final_test",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "start": "2025-10-01T00:00:00+00:00",
+      "end": "2026-01-01T00:00:00+00:00",
+      "total_references": 2208,
+      "eligible_count": 2208,
+      "evaluated_count": 2208,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.16530797101449275362318840579710144927536231884058",
+        "status": "DEFINED",
+        "numerator": 365,
+        "denominator": 2208
+      },
+      "baseline_coverage": {
+        "value": "1",
+        "status": "DEFINED",
+        "numerator": 2208,
+        "denominator": 2208
+      },
+      "trend_hit_rate": {
+        "value": "0.40273972602739726027397260273972602739726027397260",
+        "status": "DEFINED",
+        "numerator": 147,
+        "denominator": 365
+      },
+      "baseline_hit_rate": {
+        "value": "0.35597826086956521739130434782608695652173913043478",
+        "status": "DEFINED",
+        "numerator": 786,
+        "denominator": 2208
+      },
+      "common_directed_count": 365,
+      "trend_common_hit_rate": {
+        "value": "0.40273972602739726027397260273972602739726027397260",
+        "status": "DEFINED",
+        "numerator": 147,
+        "denominator": 365
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.39452054794520547945205479452054794520547945205479",
+        "status": "DEFINED",
+        "numerator": 144,
+        "denominator": 365
+      },
+      "result_digest": "19389226199038c63bc48de8bb1b15c7dfbade52ee3452834d4b06a2bcac1f61"
+    },
+    {
+      "split": "final_test",
+      "symbol": "ETHUSDT",
+      "interval": "15m",
+      "start": "2025-10-01T00:00:00+00:00",
+      "end": "2026-01-01T00:00:00+00:00",
+      "total_references": 8832,
+      "eligible_count": 8832,
+      "evaluated_count": 8832,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.17821557971014492753623188405797101449275362318841",
+        "status": "DEFINED",
+        "numerator": 1574,
+        "denominator": 8832
+      },
+      "baseline_coverage": {
+        "value": "0.99932065217391304347826086956521739130434782608696",
+        "status": "DEFINED",
+        "numerator": 8826,
+        "denominator": 8832
+      },
+      "trend_hit_rate": {
+        "value": "0.32147395171537484116899618805590851334180432020330",
+        "status": "DEFINED",
+        "numerator": 506,
+        "denominator": 1574
+      },
+      "baseline_hit_rate": {
+        "value": "0.30342170858826195331973714026739179696351688193972",
+        "status": "DEFINED",
+        "numerator": 2678,
+        "denominator": 8826
+      },
+      "common_directed_count": 1574,
+      "trend_common_hit_rate": {
+        "value": "0.32147395171537484116899618805590851334180432020330",
+        "status": "DEFINED",
+        "numerator": 506,
+        "denominator": 1574
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.30495552731893265565438373570520965692503176620076",
+        "status": "DEFINED",
+        "numerator": 480,
+        "denominator": 1574
+      },
+      "result_digest": "e22ec1fac200f2bbef73148ae73d7ababea78f60ffb1fafdcf17501868ec0104"
+    },
+    {
+      "split": "final_test",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "start": "2025-10-01T00:00:00+00:00",
+      "end": "2026-01-01T00:00:00+00:00",
+      "total_references": 2208,
+      "eligible_count": 2208,
+      "evaluated_count": 2208,
+      "invalid_count": 0,
+      "invalid_reasons": {},
+      "trend_coverage": {
+        "value": "0.17844202898550724637681159420289855072463768115942",
+        "status": "DEFINED",
+        "numerator": 394,
+        "denominator": 2208
+      },
+      "baseline_coverage": {
+        "value": "1",
+        "status": "DEFINED",
+        "numerator": 2208,
+        "denominator": 2208
+      },
+      "trend_hit_rate": {
+        "value": "0.44923857868020304568527918781725888324873096446701",
+        "status": "DEFINED",
+        "numerator": 177,
+        "denominator": 394
+      },
+      "baseline_hit_rate": {
+        "value": "0.39583333333333333333333333333333333333333333333333",
+        "status": "DEFINED",
+        "numerator": 874,
+        "denominator": 2208
+      },
+      "common_directed_count": 394,
+      "trend_common_hit_rate": {
+        "value": "0.44923857868020304568527918781725888324873096446701",
+        "status": "DEFINED",
+        "numerator": 177,
+        "denominator": 394
+      },
+      "baseline_common_hit_rate": {
+        "value": "0.43401015228426395939086294416243654822335025380711",
+        "status": "DEFINED",
+        "numerator": 171,
+        "denominator": 394
+      },
+      "result_digest": "b26fe4e71211bc2340352bab6397f28445e0c805b181f61fd62a06ae557fb8e4"
+    }
+  ],
+  "reproduction": {
+    "count": 2208,
+    "sample_digest": "a938039fdb58d239200d99b8cd0b5ec391e4db9d0416a1ece306576c6a24e1ce",
+    "metric_reaggregation": true,
+    "domain_audit_points": [
+      0,
+      1104,
+      2207
+    ],
+    "run_id": "b035e7dc-2823-4573-9ada-2cd03d510b96",
+    "primary_run_id": "e34217cd-beab-4c69-9c5f-631eaed9952e",
+    "scope": {
+      "split": "final_test",
+      "symbol": "BTCUSDT",
+      "interval": "1h"
+    },
+    "exact_report_match": true
+  },
+  "limitations": [
+    "Historical fixed holdout, not a LIVE validation or profit simulation.",
+    "No fees, slippage, funding or position sizing are modeled.",
+    "Hit rates are observed fractions, not calibrated future probabilities.",
+    "Adjacent outcomes share information; no statistical significance claim.",
+    "Development smoke is separate; only validation/test periods are included.",
+    "Reusing this holdout after parameter changes is not a new independent test."
+  ]
+}

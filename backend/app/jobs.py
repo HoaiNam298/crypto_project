@@ -41,20 +41,21 @@ def claim_job(
     worker_id,
     *,
     lease_seconds=60,
-    max_attempts=3,
+    max_attempts=None,
     prioritize_stream=False,
     payload_scope=None,
 ):
     """Atomic claim/reclaim. Callers must implement a real handler before claiming."""
     with Session(engine) as session, session.begin():
         now = session.scalar(select(func.clock_timestamp()))
+        limit = Job.retry_limit if max_attempts is None else max_attempts
         eligible = or_(Job.status == "QUEUED", (Job.status == "RUNNING") & (Job.lease_until <= now))
         scope = [
             Job.payload[key].astext == str(value) for key, value in (payload_scope or {}).items()
         ]
         session.execute(
             update(Job)
-            .where(Job.kind == kind, eligible, Job.attempts >= max_attempts, *scope)
+            .where(Job.kind == kind, eligible, Job.attempts >= limit, *scope)
             .values(
                 status="FAILED",
                 error_code="RETRY_LIMIT",
@@ -72,7 +73,7 @@ def claim_job(
             .where(
                 Job.kind == kind,
                 eligible,
-                Job.attempts < max_attempts,
+                Job.attempts < limit,
                 Job.available_at <= now,
                 *scope,
             )
@@ -95,7 +96,7 @@ def claim_job(
         )
 
 
-def finish_job(engine, job_id, token, *, error_code=None, max_attempts=3, retry_delay=5):
+def finish_job(engine, job_id, token, *, error_code=None, max_attempts=None, retry_delay=5):
     """An expired worker cannot complete a job claimed again by another worker."""
     with Session(engine) as session, session.begin():
         now = session.scalar(select(func.clock_timestamp()))
@@ -112,7 +113,13 @@ def finish_job(engine, job_id, token, *, error_code=None, max_attempts=3, retry_
         if job is None:
             return False
         job.status = (
-            ("FAILED" if job.attempts >= max_attempts else "QUEUED") if error_code else "SUCCESS"
+            (
+                "FAILED"
+                if job.attempts >= (job.retry_limit if max_attempts is None else max_attempts)
+                else "QUEUED"
+            )
+            if error_code
+            else "SUCCESS"
         )
         job.error_code = error_code
         job.available_at = now + timedelta(seconds=retry_delay)

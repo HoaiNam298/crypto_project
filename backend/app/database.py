@@ -32,6 +32,7 @@ class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
         CheckConstraint("attempts >= 0", name="ck_job_attempts"),
+        CheckConstraint("retry_limit >= 1 AND retry_limit <= 12", name="ck_job_retry_limit"),
         CheckConstraint(
             "status IN ('QUEUED','RUNNING','SUCCESS','FAILED','CANCELED')", name="ck_job_status"
         ),
@@ -43,6 +44,7 @@ class Job(Base):
     payload: Mapped[dict] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(20), default="QUEUED")
     attempts: Mapped[int] = mapped_column(Integer, default=0)
+    retry_limit: Mapped[int] = mapped_column(Integer, server_default="3")
     available_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

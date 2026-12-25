@@ -14,6 +14,7 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
 from app.decisions.evaluator import evaluate_one
 from app.decisions.service import process_one
+from app.management.controls import enabled
 from app.market.contexts import CONTEXTS, history_key, websocket_url
 from app.market.ingestion import connection_state, process_event
 from app.market.models import SyncState
@@ -91,7 +92,7 @@ async def repair_loop(
 ):
     while not stop.is_set():
         await wait(stop, settings.recovery_interval_seconds)
-        if ready.is_set() and not stop.is_set():
+        if ready.is_set() and not stop.is_set() and await io(enabled, engine, symbol):
             try:
                 result = await io(
                     recover_once,
@@ -126,6 +127,10 @@ async def stream_loop(
     failures = 0
     loop = asyncio.get_running_loop()
     while not stop.is_set():
+        if not await io(enabled, engine, symbol):
+            await io(connection_state, engine, "PAUSED", symbol=symbol, interval=interval)
+            await wait(stop, 3)
+            continue
         await io(connection_state, engine, "CONNECTING", symbol=symbol, interval=interval)
         try:
             async with connect(
@@ -158,6 +163,8 @@ async def stream_loop(
                 ready.set()
                 last_valid, last_flush, last_warning = loop.time(), 0, 0
                 while not stop.is_set():
+                    if not await io(enabled, engine, symbol):
+                        break
                     if loop.time() - last_valid > settings.source_stale_seconds:
                         raise TimeoutError("SOURCE_SILENT")
                     try:
@@ -220,6 +227,9 @@ async def stream_loop(
 
 
 async def run_pipeline(engine, settings, stop, leader, heartbeat):
+    from app.backtests.runtime import run_loop
+    from app.management.runtime import sync_loop
+
     backend_pid = leader.scalar(text("SELECT pg_backend_pid()"))
 
     async def pulse():
@@ -235,6 +245,9 @@ async def run_pipeline(engine, settings, stop, leader, heartbeat):
     async def analysis_loop(symbol, interval):
         await bootstrap_done.wait()
         while not stop.is_set():
+            if not await io(enabled, engine, symbol):
+                await wait(stop, 2)
+                continue
             worked = await io(
                 process_one,
                 engine,
@@ -258,6 +271,8 @@ async def run_pipeline(engine, settings, stop, leader, heartbeat):
 
     async def sources_loop():
         for symbol, interval in CONTEXTS:
+            if not await io(enabled, engine, symbol):
+                continue
             try:
                 await io(
                     recover_once, engine, BinanceRest(), settings, symbol=symbol, interval=interval
@@ -296,6 +311,8 @@ async def run_pipeline(engine, settings, stop, leader, heartbeat):
         asyncio.create_task(coro)
         for coro in [
             pulse(),
+            run_loop(engine, settings, stop),
+            sync_loop(engine, settings, stop),
             *[analysis_loop(symbol, interval) for symbol, interval in CONTEXTS],
             *[evaluation_loop(symbol, interval) for symbol, interval in CONTEXTS],
             market_loop(engine, settings, stop),

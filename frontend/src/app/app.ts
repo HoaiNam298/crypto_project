@@ -1,10 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from './api';
-import { Dashboard } from './dashboard';
+import { Workspace } from './workspace';
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, Dashboard],
+  imports: [FormsModule, Workspace],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

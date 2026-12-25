@@ -1,14 +1,3 @@
-<header class="topbar">
-  <a class="brand" href="/"
-    ><span class="brand-mark">C</span> CRYPTO<span class="muted"> / ANALYSIS</span></a
-  >
-  <span class="workspace-label">KHÔNG GIAN THỊ TRƯỜNG</span>
-  <div class="account">
-    <span
-      >{{ api.user()?.email }} <small>{{ api.user()?.role }}</small></span
-    ><button (click)="api.logout()" [disabled]="api.busy()">Đăng xuất ↗</button>
-  </div>
-</header>
 <main>
   <section class="page-heading">
     <div>
@@ -37,6 +26,12 @@
       <span
         >Nguồn: {{ source().last_event_at | date: 'HH:mm:ss dd/MM/yyyy' : '+0700' }} (UTC+7)</span
       >
+    </div>
+  }
+  @if (source()?.enabled === false) {
+    <div class="notice" role="status">
+      Phân tích cặp này đang tạm dừng hoặc nguồn không còn hợp lệ. Dữ liệu cũ được giữ nguyên; không
+      coi các giá trị này là dữ liệu mới.
     </div>
   }
   <section class="toolbar" aria-label="Ngữ cảnh phân tích">
@@ -82,8 +77,11 @@
         [ngModel]="query().strategy"
         (ngModelChange)="change({ strategy: $event })"
       >
-        <option value="TREND_V1">TREND_V1</option>
-        <option value="BASE_PREV_RETURN_V1">Baseline · Close trước</option>
+        @for (version of versions(); track version.key) {
+          <option [value]="version.key">
+            {{ version.key }}{{ version.active ? ' · đang bật' : '' }}
+          </option>
+        }
       </select></label
     >
     <span class="scope-note"
@@ -103,6 +101,38 @@
     </div>
   }
   @if (bundle(); as b) {
+    @if (evidence()?.status === 'EVALUATED') {
+      <details class="evaluation-report" [attr.data-report-id]="evidence().report_ref">
+        <summary>
+          Báo cáo độc lập · {{ query().symbol }} · {{ query().interval }} · BACKTEST
+        </summary>
+        <p>
+          {{ evidence().start | date: 'dd/MM/yyyy' : 'UTC' }} đến trước
+          {{ evidence().end | date: 'dd/MM/yyyy' : 'UTC' }} (UTC) ·
+          {{ evidence().total_references }} mẫu · {{ evidence().invalid_count }} mẫu không hợp lệ.
+        </p>
+        @for (strategy of ['TREND_V1', 'BASE_PREV_RETURN_V1']; track strategy) {
+          <p>
+            <strong>{{ strategy }}</strong> · Coverage
+            {{ fraction(evidence().strategies[strategy].coverage) }} · Hit rate
+            {{ fraction(evidence().strategies[strategy].hit_rate) }}
+          </p>
+          <p>
+            Hit rate trên giao cùng phát hướng:
+            {{ fraction(evidence().common_directed_intersection.hit_rate[strategy]) }}
+          </p>
+        }
+        <p>
+          Giữ cả ABSTAIN và mẫu bị loại trong báo cáo. Hit rate không phải xác suất tương lai hoặc
+          lợi nhuận; chưa mô phỏng phí/giao dịch và chưa xác nhận bằng LIVE.
+        </p>
+        <small
+          >Báo cáo #{{ evidence().report_ref.slice(0, 12) }} · Giao có
+          {{ evidence().common_directed_intersection.evaluated_count }} mẫu. Nhận định lịch sử vẫn
+          giữ trạng thái bằng chứng lúc phát hành.</small
+        >
+      </details>
+    }
     <div class="analysis-grid">
       <section class="panel chart-panel">
         <div class="panel-heading">
@@ -141,8 +171,12 @@
           </div>
           <span
             class="experiment"
-            title="Chưa có báo cáo đánh giá độc lập. Không bảo đảm hiệu quả hoặc lợi nhuận."
-            >THỬ NGHIỆM</span
+            [title]="
+              evidence()?.status === 'EVALUATED'
+                ? 'Đã có báo cáo lịch sử độc lập, không bảo đảm lợi nhuận hoặc kết quả tương lai.'
+                : 'Chưa có báo cáo đánh giá độc lập. Không bảo đảm hiệu quả hoặc lợi nhuận.'
+            "
+            >{{ evidence()?.status === 'EVALUATED' ? 'ĐÃ CÓ BÁO CÁO' : 'THỬ NGHIỆM' }}</span
           >
         </div>
         @if (analysis(); as a) {
@@ -242,7 +276,16 @@
                   fmt(item.value, 4)
                 }}</strong>
               </summary>
-              <p>{{ item.help }}</p>
+              <app-knowledge-explanation
+                [document]="knowledge()[item.key]"
+                [value]="item.value"
+                [symbol]="query().symbol"
+                [interval]="query().interval"
+                [asOf]="analysis()?.snapshot?.as_of"
+                [snapshotId]="analysis()?.snapshot?.id"
+                [unit]="item.unit"
+                (retry)="loadKnowledge()"
+              />
             </details>
           }
         </div>

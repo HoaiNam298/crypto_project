@@ -1,0 +1,53 @@
+{
+  "content_version": "KB_V1",
+  "algorithm_version": "INDICATORS_V1",
+  "review_status": "SOURCE_CHECKED",
+  "verified_at": "2026-12-25T02:07:55Z",
+  "expert_reviewed": false,
+  "documents": [
+    {
+      "id": "EMA",
+      "title": "EMA — trung bình lũy thừa",
+      "definition": "EMA làm mượt chuỗi giá với trọng số lớn hơn cho dữ liệu gần đây. Chỉ báo phản ánh lịch sử và vẫn có độ trễ.",
+      "project_formula": "Dự án dùng 250 nến đóng; EMA20/50 khởi tạo bằng SMA của 20/50 close đầu cửa sổ rồi dùng alpha = 2/(period+1). Độ dốc EMA50 so hai giá trị cuối trong cùng cửa sổ.",
+      "project_usage": "TREND_V1 kiểm tra EMA20/EMA50, close so với EMA20 và độ dốc EMA50, đồng thời với RSI và volume.",
+      "limitations": "EMA riêng lẻ không quyết định hướng và không bảo đảm nến tiếp theo tiếp diễn. Bối cảnh hiện tại khác dự báo.",
+      "source_notes": "Nguồn giải thích khái niệm EMA; chu kỳ 20/50, SMA seed và cửa sổ 250 là hợp đồng T07, không phải xác nhận hiệu quả từ TradingView.",
+      "source_url": "https://www.tradingview.com/support/solutions/43000592270-exponential-moving-average/",
+      "publisher": "TradingView Help Center"
+    },
+    {
+      "id": "RSI",
+      "title": "RSI — động lượng giá đóng",
+      "definition": "RSI là chỉ báo động lượng trong thang 0–100, dựa trên mức tăng và giảm của giá đóng trong một chuỗi kỳ.",
+      "project_formula": "RSI14 dùng Wilder từ 14 biến động close đầu tiên trong cửa sổ 250 nến. Gain=loss=0 trả 50; loss=0 và gain>0 trả 100; gain=0 và loss>0 trả 0.",
+      "project_usage": "TREND_V1 yêu cầu 50 < RSI < 70 cho UP, 30 < RSI < 50 cho DOWN. Hai biên là khoảng mở. Không đạt UP không tự là DOWN.",
+      "limitations": "RSI không chứng minh đảo chiều hoặc xác suất thắng. Không thỏa điều kiện có thể dẫn tới ABSTAIN, khác nhãn thực tế FLAT.",
+      "source_notes": "Nguồn mô tả RSI và làm mượt. Vùng 30/50/70 và chính sách biên số học là hợp đồng T07, chưa được nguồn này xác nhận hiệu quả cho BTC/ETH.",
+      "source_url": "https://www.tradingview.com/support/solutions/43000502338-relative-strength-index-rsi/",
+      "publisher": "TradingView Help Center"
+    },
+    {
+      "id": "ATR",
+      "title": "ATR — biên độ thực trung bình",
+      "definition": "ATR mô tả độ biến động, không cho biết hướng tăng hay giảm. Giá trị mang đơn vị giá của tài sản đang xem.",
+      "project_formula": "TR = max(high-low, abs(high-previous_close), abs(low-previous_close)). ATR14 lấy trung bình 14 TR đầu có previous close làm seed, rồi dùng Wilder trong cửa sổ 250 nến.",
+      "project_usage": "ATR14 chỉ cung cấp bối cảnh biến động, không phải bộ lọc UP/DOWN của TREND_V1.",
+      "limitations": "ATR lớn không có nghĩa giá tăng/giảm hoặc nến tới chắc chắn lớn. Không so trực tiếp ATR tuyệt đối giữa hai tài sản có mức giá khác nhau.",
+      "source_notes": "Nguồn mô tả True Range/ATR và vai trò biến động. Seed và việc không dùng ATR làm bộ lọc là hợp đồng T07.",
+      "source_url": "https://www.tradingview.com/support/solutions/43000501823-average-true-range-atr/",
+      "publisher": "TradingView Help Center"
+    },
+    {
+      "id": "RELATIVE_VOLUME",
+      "title": "Volume tương đối — hoạt động so với lịch sử",
+      "definition": "Volume tương đối là tỷ số giữa volume của nến tham chiếu và mức volume trung bình trong lịch sử.",
+      "project_formula": "Dự án dùng base volume reference / trung bình base volume 20 nến đóng trước đó, không gồm reference. Trung bình 0 trả null, làm đầu vào không đủ điều kiện; không chia cho 0.",
+      "project_usage": "TREND_V1 cần tỷ số >= 1 cho cả UP/DOWN, đồng thời thỏa EMA/RSI. Volume không tự xác định hướng.",
+      "limitations": "Không phải xác suất, dòng tiền mua ròng hoặc volume dự báo. Volume cao không bảo đảm biến động có lợi.",
+      "source_notes": "Nguồn minh họa 10 kỳ loại nến hiện tại và CEX screener có quy đổi USD. Dự án dùng 20 nến trước và base volume theo T07; không tuyên bố trùng screener hoặc Relative Volume at Time.",
+      "source_url": "https://www.tradingview.com/support/solutions/43000635874-how-do-we-calculate-relative-volume-and-relative-volume-at-time/",
+      "publisher": "TradingView Help Center"
+    }
+  ]
+}

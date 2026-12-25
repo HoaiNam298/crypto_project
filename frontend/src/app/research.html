@@ -1,0 +1,489 @@
+<main class="workspace-page">
+  <h1 class="page-title">{{ mode === 'history' ? 'Lịch sử & hiệu quả' : 'Backtest' }}</h1>
+  <p class="muted">
+    {{
+      mode === 'history'
+        ? 'Đối chiếu nhận định, kết quả và chất lượng theo đúng ngữ cảnh.'
+        : 'Thử lại công thức trên lịch sử đã ghim phiên bản. Không mô phỏng lợi nhuận giao dịch.'
+    }}
+  </p>
+  @if (error) {
+    <p role="alert" class="notice error">{{ error }}</p>
+  }
+  @if (notice) {
+    <p role="status" class="notice success">{{ notice }}</p>
+  }
+  @if (mode === 'history') {
+    <section class="panel">
+      <div class="toolbar">
+        <label
+          >Cặp<select aria-label="Cặp lịch sử" [(ngModel)]="q.symbol" (ngModelChange)="change()">
+            <option>BTCUSDT</option>
+            <option>ETHUSDT</option>
+          </select></label
+        >
+        <label
+          >Khung<select
+            aria-label="Khung lịch sử"
+            [(ngModel)]="q.interval"
+            (ngModelChange)="change()"
+          >
+            <option>15m</option>
+            <option>1h</option>
+          </select></label
+        >
+        <label
+          >Phiên bản<select
+            aria-label="Phiên bản lịch sử"
+            [(ngModel)]="q.strategy"
+            (ngModelChange)="change()"
+          >
+            @for (v of versions; track v.key) {
+              <option [value]="v.key">{{ v.key }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Nguồn<select
+            aria-label="Nguồn lịch sử"
+            [(ngModel)]="q.execution_mode"
+            (ngModelChange)="change()"
+          >
+            <option>LIVE</option>
+            <option>REPLAY</option>
+          </select></label
+        >
+        <label
+          >Hướng<select
+            aria-label="Hướng lịch sử"
+            [(ngModel)]="q.direction"
+            (ngModelChange)="change()"
+          >
+            <option value="">Tất cả</option>
+            <option>UP</option>
+            <option>DOWN</option>
+            <option>ABSTAIN</option>
+          </select></label
+        >
+        <label
+          >Đánh giá<select
+            aria-label="Trạng thái lịch sử"
+            [(ngModel)]="q.evaluation_status"
+            (ngModelChange)="change()"
+          >
+            <option value="">Tất cả</option>
+            <option>PENDING</option>
+            <option>EVALUATED</option>
+            <option>INVALID</option>
+          </select></label
+        >
+        <label
+          >Từ · UTC+7<input
+            aria-label="Lịch sử từ"
+            type="datetime-local"
+            [(ngModel)]="q.from"
+            (change)="change()"
+        /></label>
+        <label
+          >Đến trước · UTC+7<input
+            aria-label="Lịch sử đến"
+            type="datetime-local"
+            [(ngModel)]="q.to"
+            (change)="change()"
+        /></label>
+        <button (click)="load()" [disabled]="loading">Tải lại</button>
+      </div>
+    </section>
+    @if (stats) {
+      <section class="cards" aria-label="Thống kê theo bộ lọc">
+        <div class="card">
+          Coverage<strong>{{ ratio(stats.coverage) }}</strong>
+        </div>
+        <div class="card">
+          Hit rate<strong>{{ ratio(stats.hit_rate) }}</strong>
+        </div>
+        <div class="card">
+          Mẫu đủ điều kiện<strong>{{ stats.counts.eligible }} / {{ stats.counts.total }}</strong>
+        </div>
+        <div class="card">
+          Đã đánh giá / chờ / không hợp lệ<strong
+            >{{ stats.counts.evaluated }} / {{ stats.counts.pending }} /
+            {{ stats.counts.invalid }}</strong
+          >
+        </div>
+        <div class="card">
+          LIVE trễ<strong>{{ stats.counts.late }}</strong
+          ><small>Loại khỏi mẫu số LIVE hợp lệ</small>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Precision / Recall</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Hướng</th>
+                <th>Precision</th>
+                <th>Recall</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of ['UP', 'DOWN']; track p) {
+                <tr>
+                  <td>{{ p }}</td>
+                  <td>{{ ratio(stats.precision[p]) }}</td>
+                  <td>{{ ratio(stats.recall[p]) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <details>
+          <summary>Ma trận và lý do không hợp lệ</summary>
+          <pre>{{ stats.confusion | json }}</pre>
+          <pre>{{ stats.invalid_reasons | json }}</pre>
+        </details>
+        <p class="muted">
+          Thống kê trên bộ lọc hiện tại. ABSTAIN không có đúng/sai hướng; FLAT không được tính là
+          thắng cho UP/DOWN. Hit rate không phải xác suất hoặc lợi nhuận.
+        </p>
+      </section>
+    }
+    <section class="panel">
+      <h2>Nhận định đã lưu · {{ q.execution_mode }}</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Tham chiếu · UTC+7</th>
+              <th>Kết thúc kỳ</th>
+              <th>Dự báo</th>
+              <th>Thực tế</th>
+              <th>Đánh giá</th>
+              <th>Chất lượng</th>
+              <th>Kết quả hướng</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track row.id) {
+              <tr>
+                <td>
+                  <button class="link" (click)="open(row)">
+                    {{ row.market_as_of | date: 'HH:mm dd/MM/yyyy' : '+0700' }}</button
+                  ><br /><small>#{{ row.id }} · {{ row.strategy_version }}</small>
+                </td>
+                <td>{{ row.target_at | date: 'HH:mm dd/MM' : '+0700' }}</td>
+                <td>{{ row.direction }}</td>
+                <td>{{ row.evaluation?.actual ?? '—' }}</td>
+                <td>
+                  {{ row.evaluation_status }}<br /><small>{{ row.evaluation_reason }}</small>
+                </td>
+                <td>{{ row.quality_status }}{{ row.late ? ' · TRỄ' : '' }}</td>
+                <td>
+                  {{
+                    row.evaluation?.correct === true
+                      ? 'Đúng'
+                      : row.evaluation?.correct === false
+                        ? 'Sai'
+                        : 'Không chấm hướng'
+                  }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty">
+                  {{ loading ? 'Đang tải…' : 'Không có nhận định trong bộ lọc.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <small>{{ offset + 1 }}–{{ offset + rows.length }} / {{ meta.total ?? 0 }}</small
+        ><button
+          aria-label="Lịch sử trang trước"
+          (click)="page(-1)"
+          [disabled]="!offset || loading"
+        >
+          ← Trước</button
+        ><button
+          aria-label="Lịch sử trang sau"
+          (click)="page(1)"
+          [disabled]="offset + rows.length >= (meta.total ?? 0) || loading"
+        >
+          Sau →
+        </button>
+      </div>
+    </section>
+  } @else {
+    <section class="panel">
+      <h2>Tạo backtest</h2>
+      <p class="muted">
+        Giới hạn mặc định: một công việc hoạt động/tài khoản, 20.000 reference/lần, tối đa 10 yêu
+        cầu trong 24 giờ trượt. Công việc thất bại/đã hủy vẫn tính quota.
+      </p>
+      @if (!datasets.length) {
+        <p class="notice">
+          Chưa có dataset đã đăng ký. Quản trị viên cần nhập snapshot đã kiểm tra trước.
+        </p>
+      }
+      <form (ngSubmit)="submit()">
+        <div class="toolbar">
+          <label
+            >Dataset<select
+              aria-label="Dataset backtest"
+              name="dataset"
+              [(ngModel)]="form.dataset_version"
+              (ngModelChange)="setSplit()"
+            >
+              @for (d of datasets; track d.version) {
+                <option [value]="d.version">{{ d.dataset_id }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Cặp<select aria-label="Cặp backtest" name="symbol" [(ngModel)]="form.symbol">
+              <option>BTCUSDT</option>
+              <option>ETHUSDT</option>
+            </select></label
+          >
+          <label
+            >Khung<select aria-label="Khung backtest" name="interval" [(ngModel)]="form.interval">
+              <option>15m</option>
+              <option>1h</option>
+            </select></label
+          >
+          <label
+            >Phiên bản<select name="strategy" [(ngModel)]="form.strategy">
+              <option>TREND_V1</option>
+              <option>BASE_PREV_RETURN_V1</option>
+            </select></label
+          >
+          <label
+            >Tập<select
+              aria-label="Tập backtest"
+              name="split"
+              [(ngModel)]="form.split"
+              (ngModelChange)="setSplit()"
+            >
+              <option value="development">Phát triển</option>
+              <option value="validation">Kiểm định</option>
+              <option value="final_test" disabled>Test cuối · chỉ qua protocol đóng băng</option>
+            </select></label
+          >
+          <label
+            >Từ · UTC+7<input
+              aria-label="Backtest từ"
+              type="datetime-local"
+              name="start"
+              [(ngModel)]="form.start"
+              required /></label
+          ><label
+            >Đến trước · UTC+7<input
+              aria-label="Backtest đến"
+              type="datetime-local"
+              name="end"
+              [(ngModel)]="form.end"
+              required
+          /></label>
+          <button type="submit" [disabled]="busy || !form.dataset_version">
+            {{ busy ? 'Đang gửi…' : 'Tạo backtest' }}
+          </button>
+        </div>
+      </form>
+      <small
+        >Hai chiến lược được tính cùng đầu vào để so sánh công bằng. Warm-up lấy trước vùng chấm
+        điểm; target phải kết thúc trong cùng tập.</small
+      >
+    </section>
+    <div class="split">
+      <section class="panel">
+        <h2>Công việc của bạn</h2>
+        @for (run of rows; track run.id) {
+          <button
+            class="run-item"
+            [class.selected]="selectedId === run.id"
+            (click)="selectRun(run.id)"
+          >
+            <strong>{{ run.config.symbol }} · {{ run.config.interval }} · {{ run.status }}</strong
+            ><br />{{ run.progress }} / {{ run.total }} mẫu · {{ run.config.split }}<br /><small
+              >{{ run.created_at | date: 'HH:mm dd/MM/yyyy' : '+0700' }} · #{{
+                run.id.slice(0, 8)
+              }}</small
+            >
+          </button>
+        } @empty {
+          <p class="empty">Chưa có công việc.</p>
+        }
+        <div class="pager">
+          <button (click)="page(-1)" [disabled]="!offset || loading">← Trước</button
+          ><small>{{ meta.total ?? 0 }} công việc</small
+          ><button
+            (click)="page(1)"
+            [disabled]="offset + rows.length >= (meta.total ?? 0) || loading"
+          >
+            Sau →
+          </button>
+        </div>
+      </section>
+      <section class="panel detail">
+        <h2>Chi tiết công việc</h2>
+        @if (detail) {
+          <div class="tags">
+            <span class="tag">BACKTEST</span><span class="tag">{{ detail.status }}</span
+            ><span class="tag">Attempt {{ detail.attempts }}</span>
+          </div>
+          <p>{{ detail.progress }} / {{ detail.total }} mẫu đã commit</p>
+          <progress [value]="detail.progress" [max]="detail.total"></progress>
+          <p>
+            <small
+              >{{ detail.config.start | date: 'HH:mm dd/MM/yyyy' : '+0700' }} →
+              {{ detail.config.end | date: 'HH:mm dd/MM/yyyy' : '+0700' }} UTC+7</small
+            >
+          </p>
+          @if (detail.status === 'QUEUED' || detail.status === 'RUNNING') {
+            <button (click)="cancel()" [disabled]="busy">Hủy công việc</button>
+          }
+          @if (detail.error_code) {
+            <p class="notice error">
+              Công việc có lỗi: {{ detail.error_code }}. Kết quả chưa hoàn tất không được coi là báo
+              cáo đánh giá.
+            </p>
+          }
+          @if (detail.report; as report) {
+            <p>
+              {{ report.total_references }} reference · đủ điều kiện {{ report.eligible_count }} ·
+              đã đánh giá {{ report.evaluated_count }} · không hợp lệ {{ report.invalid_count }}
+            </p>
+            @for (s of ['TREND_V1', 'BASE_PREV_RETURN_V1']; track s) {
+              <h3>{{ s }}</h3>
+              <p>
+                Coverage {{ ratio(report.strategies[s].coverage) }}<br />Hit rate
+                {{ ratio(report.strategies[s].hit_rate) }}<br />Hit rate trên giao cùng phát hướng
+                {{ ratio(report.common_directed_intersection.hit_rate[s]) }}
+              </p>
+              <details>
+                <summary>Precision, recall và confusion</summary>
+                <pre>{{ report.strategies[s] | json }}</pre>
+              </details>
+            }
+            <details>
+              <summary>Mẫu bị loại và lý do</summary>
+              <pre>{{ report.invalid_reasons | json }}</pre>
+            </details>
+          } @else {
+            <p class="muted">
+              Chưa có báo cáo hoàn chỉnh. Các mẫu đã commit vẫn được giữ, kể cả khi hủy hoặc thất
+              bại.
+            </p>
+          }
+          <details>
+            <summary>Cấu hình và phiên bản đầu vào</summary>
+            <pre>{{ detail.config | json }}</pre>
+            <pre>{{ detail.provenance | json }}</pre>
+          </details>
+        } @else {
+          <p class="empty">Chọn một công việc để xem.</p>
+        }
+      </section>
+    </div>
+    @if (detail) {
+      <section class="panel">
+        <h2>Mẫu của công việc</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference · UTC+7</th>
+                <th>TREND</th>
+                <th>Baseline</th>
+                <th>Thực tế</th>
+                <th>Trạng thái / lý do</th>
+                <th>Nguồn input</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of samples; track s.as_of) {
+                <tr>
+                  <td>{{ s.as_of | date: 'HH:mm dd/MM/yyyy' : '+0700' }}</td>
+                  <td>{{ s.directions.TREND_V1 }}</td>
+                  <td>{{ s.directions.BASE_PREV_RETURN_V1 }}</td>
+                  <td>{{ s.actual ?? '—' }}</td>
+                  <td>{{ s.evaluation_status }}<br />{{ s.invalid_reasons.join(', ') }}</td>
+                  <td>
+                    {{ s.input_window.count }} nến<br /><small>{{
+                      s.input_hash.slice(0, 16)
+                    }}</small>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="empty">Chưa có mẫu đã commit.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button (click)="samplesPage(-1)" [disabled]="!sampleOffset || loading">← Trước</button
+          ><small>{{ sampleOffset + samples.length }} / {{ detail.progress }} mẫu</small
+          ><button
+            (click)="samplesPage(1)"
+            [disabled]="sampleOffset + samples.length >= detail.progress || loading"
+          >
+            Sau →
+          </button>
+        </div>
+      </section>
+    }
+    <section class="panel">
+      <h2>Báo cáo độc lập đã công bố</h2>
+      <div class="actions">
+        @for (r of published; track r.id) {
+          <button (click)="showPublished(r.id)">
+            {{ r.published_at | date: 'dd/MM/yyyy' : '+0700' }} · #{{ r.id.slice(0, 10) }}
+          </button>
+        } @empty {
+          <small>Chưa có báo cáo được công bố.</small>
+        }
+      </div>
+      @if (publicReport) {
+        <p>
+          BACKTEST · {{ publicReport.evidence_status }} · Kết quả đã kiểm tra, không có nghĩa là
+          vượt baseline hoặc sinh lời.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Tập / cặp / khung</th>
+                <th>Số mẫu</th>
+                <th>Coverage TREND</th>
+                <th>Hit TREND</th>
+                <th>Hit baseline</th>
+                <th>Giao cùng phát hướng TREND / baseline</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of publicReport.results; track r.run_id) {
+                <tr>
+                  <td>{{ r.split }} · {{ r.symbol }} · {{ r.interval }}</td>
+                  <td>{{ r.metrics.total_references }} / invalid {{ r.metrics.invalid_count }}</td>
+                  <td>{{ ratio(r.metrics.strategies.TREND_V1.coverage) }}</td>
+                  <td>{{ ratio(r.metrics.strategies.TREND_V1.hit_rate) }}</td>
+                  <td>{{ ratio(r.metrics.strategies.BASE_PREV_RETURN_V1.hit_rate) }}</td>
+                  <td>
+                    {{ ratio(r.metrics.common_directed_intersection.hit_rate.TREND_V1) }}<br />{{
+                      ratio(r.metrics.common_directed_intersection.hit_rate.BASE_PREV_RETURN_V1)
+                    }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</main>

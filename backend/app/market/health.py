@@ -70,10 +70,19 @@ def source_health(session, settings, *, now=None, symbol=HISTORY_SYMBOL, interva
         interval=interval,
     )
     source = session.get(StreamConnection, stream_key(symbol, interval))
+    symbol_record = session.scalar(
+        select(MarketSymbol).where(
+            MarketSymbol.symbol == symbol,
+            MarketSymbol.exchange == "BINANCE",
+            MarketSymbol.market == "USD_M_FUTURES",
+        )
+    )
+    enabled = bool(symbol_record and symbol_record.supported and symbol_record.eligible)
     quality = "INCOMPLETE"
     if history["initialized"] and not history["missing"] and not history["pending_corrections"]:
         fresh = (
-            source
+            enabled
+            and source
             and source.state == "CONNECTED"
             and source.last_message_at
             and source.last_event_at
@@ -84,6 +93,7 @@ def source_health(session, settings, *, now=None, symbol=HISTORY_SYMBOL, interva
         )
         quality = "FRESH" if fresh else "STALE"
     return dict(
+        enabled=enabled,
         quality_status=quality,
         connection_state=source.state if source else "NOT_CONNECTED",
         last_message_at=source.last_message_at.isoformat()

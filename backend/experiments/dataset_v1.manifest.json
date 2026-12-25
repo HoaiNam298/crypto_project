@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "config": {
+    "schema_version": 1,
+    "dataset_id": "BINANCE_UM_BTC_ETH_2025_V1",
+    "approval": "USER_APPROVED_2026-12-24",
+    "timezone": "UTC",
+    "symbols": [
+      "BTCUSDT",
+      "ETHUSDT"
+    ],
+    "intervals": [
+      "15m",
+      "1h"
+    ],
+    "splits": [
+      {
+        "name": "development",
+        "start": "2025-01-01T00:00:00Z",
+        "end": "2025-07-01T00:00:00Z"
+      },
+      {
+        "name": "validation",
+        "start": "2025-07-01T00:00:00Z",
+        "end": "2025-10-01T00:00:00Z"
+      },
+      {
+        "name": "final_test",
+        "start": "2025-10-01T00:00:00Z",
+        "end": "2026-01-01T00:00:00Z"
+      }
+    ]
+  },
+  "config_digest": "8f5081a2ec95a3cc68e658c77b123afe7f996d2863fe20b2a7c42e8ae3092566",
+  "versions": {
+    "INDICATORS_V1": {
+      "kind": "ALGORITHM",
+      "manifest": {
+        "code_hash": "f60db475cf84c4b51bf6576f56f3c4bba68f49376a97a1df017f1e5b28cc5399",
+        "window": 250,
+        "numeric_precision": 50,
+        "rounding": "ROUND_HALF_EVEN",
+        "ema": [
+          20,
+          50
+        ],
+        "ema_seed": "SMA",
+        "rsi": 14,
+        "rsi_seed": "14_CLOSE_CHANGES",
+        "atr": 14,
+        "atr_seed": "14_TR_WITH_PREVIOUS_CLOSE",
+        "smoothing": "WILDER",
+        "relative_volume": 20,
+        "volume_reference_excluded": true,
+        "slope": "SAME_WINDOW_LAST_TWO"
+      }
+    },
+    "EVAL_V1": {
+      "kind": "EVALUATION",
+      "manifest": {
+        "delta": "0.001",
+        "max_live_delay_seconds": 30,
+        "target_wait_hours": 24,
+        "boundary": "STRICT_OUTSIDE_FLAT",
+        "horizon_bars": 1,
+        "metrics": "T07_COMMON_ELIGIBLE_V1"
+      }
+    },
+    "TREND_V1": {
+      "kind": "STRATEGY",
+      "manifest": {
+        "algorithm": "INDICATORS_V1",
+        "evaluation": "EVAL_V1",
+        "code_hash": "f60db475cf84c4b51bf6576f56f3c4bba68f49376a97a1df017f1e5b28cc5399",
+        "up_rsi": [
+          "50",
+          "70"
+        ],
+        "down_rsi": [
+          "30",
+          "50"
+        ],
+        "rsi_bounds": "OPEN",
+        "relative_volume_min": "1",
+        "atr_filter": false,
+        "hourly_filter": false,
+        "rules": "EMA_ORDER_CLOSE_VS_FAST_SLOW_SLOPE_RSI_RELATIVE_VOLUME"
+      }
+    },
+    "BASE_PREV_RETURN_V1": {
+      "kind": "STRATEGY",
+      "manifest": {
+        "algorithm": "INDICATORS_V1",
+        "evaluation": "EVAL_V1",
+        "code_hash": "f60db475cf84c4b51bf6576f56f3c4bba68f49376a97a1df017f1e5b28cc5399",
+        "rules": "SIGN_CURRENT_CLOSE_MINUS_PREVIOUS_CLOSE_ZERO_ABSTAIN",
+        "eligibility": "SAME_AS_TREND_V1"
+      }
+    }
+  },
+  "versions_digest": "983a975de4d31bcb122c7f3de0a22b53e083e902c1220cea8279f4899a6a58b2",
+  "code_version": {
+    "digest": "d19d0da251c072f064c44a5813a37af48b35fe16352ccff05837fb15438b538f",
+    "files": {
+      "app/experiments.py": "e060ba66555bf778eecd783b7c47b464d020b145cd9bca992effdcee9803fc8c",
+      "app/decisions/versions.py": "29845a458bdb9a2e0c5a4d06acb5c39e21bf187cf6d8c7b4c77fa6fa71f5f0a4",
+      "app/domain/analysis.py": "f60db475cf84c4b51bf6576f56f3c4bba68f49376a97a1df017f1e5b28cc5399",
+      "app/domain/evaluation.py": "d335d9fa7cfab82629ce40d8416c18f34ac6e79b8624e57db0d8eab2ba9a4e4c",
+      "app/market/contexts.py": "e6a1c55580e36a2a93d971d2eb744f733ad178d7ab4d11dc423696757c527945",
+      "app/market/normalize.py": "22d401ba4b536ab4544e18daff9e8ca56fbe6372b91233e79b5c7214c44ba44f",
+      "app/market/provider.py": "b4ef09ca88dcce2ec3896c42dfaddc22110fc000078979454c39a33071e84142"
+    }
+  },
+  "policy": {
+    "execution_mode": "BACKTEST",
+    "reference": "CANDLE_END_START_INCLUSIVE_TARGET_END_INCLUSIVE",
+    "warmup_bars": 250,
+    "warmup_scored": false,
+    "prior_split_history_for_warmup": true,
+    "hourly_context": "SAME_SYMBOL_END_AT_OR_BEFORE_REFERENCE_LAST_250",
+    "hourly_is_filter": false,
+    "invalid_data": "KEEP_REFERENCE_AND_REASON_NO_FILL_NO_FORWARD_FILL",
+    "missing_target": "INVALID_NOT_PENDING_SIMULATION_HAS_ENDED",
+    "corrections": "PIN_CONTENT_NEW_SOURCE_REVISION_REQUIRES_NEW_DATA_VERSION",
+    "target_receipt_clock": "HISTORICAL_SIMULATION_NOT_LIVE_24H_RECEIPT_DEADLINE",
+    "comparison": "SAME_ELIGIBLE_REFERENCES_TARGETS_DELTA_PLUS_COMMON_DIRECTED_INTERSECTION",
+    "zero_denominator": "NA_WITH_NUMERATOR_DENOMINATOR_AND_SAMPLE_COUNTS",
+    "exclusions": "REPORT_WARMUP_GAP_QUALITY_ZERO_VOLUME_MISSING_TARGET_AND_BOUNDARY",
+    "final_test": "QUALITY_CHECKS_ONLY_UNTIL_T16_NO_METRICS_OR_PARAMETER_SELECTION",
+    "freeze": "T16_PIN_DATA_CONFIG_DOMAIN_RUNNER_EVALUATOR_HASHES_BEFORE_FINAL_TEST",
+    "post_test_changes": "NEW_VERSION_REUSED_HOLDOUT_NO_LONGER_INDEPENDENT",
+    "evidence_status": "EXPERIMENTAL_UNTIL_TRACEABLE_T16_REPORT_NOT_PROOF_OF_PROFIT"
+  },
+  "scoring_ranges": [
+    {
+      "split": "development",
+      "interval": "15m",
+      "first_reference": "2025-01-01T00:00:00+00:00",
+      "last_reference": "2025-06-30T23:45:00+00:00",
+      "expected_references": 17376,
+      "warmup_start": "2024-12-29T09:30:00+00:00",
+      "target_end_inclusive": "2025-07-01T00:00:00+00:00"
+    },
+    {
+      "split": "development",
+      "interval": "1h",
+      "first_reference": "2025-01-01T00:00:00+00:00",
+      "last_reference": "2025-06-30T23:00:00+00:00",
+      "expected_references": 4344,
+      "warmup_start": "2024-12-21T14:00:00+00:00",
+      "target_end_inclusive": "2025-07-01T00:00:00+00:00"
+    },
+    {
+      "split": "validation",
+      "interval": "15m",
+      "first_reference": "2025-07-01T00:00:00+00:00",
+      "last_reference": "2025-09-30T23:45:00+00:00",
+      "expected_references": 8832,
+      "warmup_start": "2025-06-28T09:30:00+00:00",
+      "target_end_inclusive": "2025-10-01T00:00:00+00:00"
+    },
+    {
+      "split": "validation",
+      "interval": "1h",
+      "first_reference": "2025-07-01T00:00:00+00:00",
+      "last_reference": "2025-09-30T23:00:00+00:00",
+      "expected_references": 2208,
+      "warmup_start": "2025-06-20T14:00:00+00:00",
+      "target_end_inclusive": "2025-10-01T00:00:00+00:00"
+    },
+    {
+      "split": "final_test",
+      "interval": "15m",
+      "first_reference": "2025-10-01T00:00:00+00:00",
+      "last_reference": "2025-12-31T23:45:00+00:00",
+      "expected_references": 8832,
+      "warmup_start": "2025-09-28T09:30:00+00:00",
+      "target_end_inclusive": "2026-01-01T00:00:00+00:00"
+    },
+    {
+      "split": "final_test",
+      "interval": "1h",
+      "first_reference": "2025-10-01T00:00:00+00:00",
+      "last_reference": "2025-12-31T23:00:00+00:00",
+      "expected_references": 2208,
+      "warmup_start": "2025-09-20T14:00:00+00:00",
+      "target_end_inclusive": "2026-01-01T00:00:00+00:00"
+    }
+  ],
+  "freeze_status": "NOT_FROZEN_T16_REQUIRED",
+  "data_version": "2f6a403a1e201646209420f8c2210b7b81e28aa54d64ed711da7adc07438785f",
+  "status": "DATA_PINNED_QUALITY_OK",
+  "source": {
+    "exchange": "BINANCE",
+    "market": "USD_M_FUTURES",
+    "endpoint": "/fapi/v1/klines",
+    "docs": "https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data"
+  },
+  "created_at": "2026-12-24T10:20:36.317400+00:00",
+  "contexts": [
+    {
+      "symbol": "BTCUSDT",
+      "interval": "15m",
+      "file": "BTCUSDT_15m.jsonl",
+      "sha256": "8470cb3eddba12be6e6c890ad3ede9f5c5a74443cc131d55a797b9382d282a63",
+      "candles": 35290,
+      "expected_candles": 35290,
+      "missing_candles": 0,
+      "start": "2024-12-29T09:30:00+00:00",
+      "end_exclusive": "2026-01-01T00:00:00+00:00",
+      "pages": 71,
+      "source_time": "2026-12-24T10:20:36.710000+00:00"
+    },
+    {
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "file": "BTCUSDT_1h.jsonl",
+      "sha256": "4c5a99041989fedab0a6d10d8a9d7dd6530a97e51ee27cd42fc00c7b774c49b5",
+      "candles": 9010,
+      "expected_candles": 9010,
+      "missing_candles": 0,
+      "start": "2024-12-21T14:00:00+00:00",
+      "end_exclusive": "2026-01-01T00:00:00+00:00",
+      "pages": 19,
+      "source_time": "2026-12-24T10:21:24.684000+00:00"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "interval": "15m",
+      "file": "ETHUSDT_15m.jsonl",
+      "sha256": "f60f7017986909ecf71009a067ecf457ca4fc8ddfcd6be64dd8ac3f33fc49a2a",
+      "candles": 35290,
+      "expected_candles": 35290,
+      "missing_candles": 0,
+      "start": "2024-12-29T09:30:00+00:00",
+      "end_exclusive": "2026-01-01T00:00:00+00:00",
+      "pages": 71,
+      "source_time": "2026-12-24T10:21:36.981000+00:00"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "file": "ETHUSDT_1h.jsonl",
+      "sha256": "cf1ad7929650f77e09ede2222cf49ce1709a6e389e0e6e98d16e8f40e1b58ef4",
+      "candles": 9010,
+      "expected_candles": 9010,
+      "missing_candles": 0,
+      "start": "2024-12-21T14:00:00+00:00",
+      "end_exclusive": "2026-01-01T00:00:00+00:00",
+      "pages": 19,
+      "source_time": "2026-12-24T10:22:23.265000+00:00"
+    }
+  ]
+}

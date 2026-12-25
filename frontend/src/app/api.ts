@@ -90,6 +90,10 @@ export function errorMessage(error: unknown): string {
     return 'Email hoặc mật khẩu không đúng, hoặc tài khoản không hoạt động.';
   if (error.status === 429) return 'Bạn đã thử quá nhiều lần. Vui lòng chờ rồi thử lại.';
   if (error.status === 403) return 'Phiên xác thực đã thay đổi. Vui lòng thử lại.';
+  if (error.status === 404) return 'Không tìm thấy dữ liệu hoặc bạn không có quyền truy cập.';
+  if (error.status === 409)
+    return 'Trạng thái hiện tại không cho phép thao tác. Hãy tải lại và kiểm tra phiên bản hoặc công việc.';
+  if (error.status === 422) return 'Kiểm tra cặp, khung, phiên bản và khoảng thời gian đã chọn.';
   return 'Chưa kết nối được hệ thống. Vui lòng thử lại sau.';
 }
 
@@ -170,5 +174,22 @@ export class Api {
         return throwError(() => e);
       }),
     );
+  }
+  read<T>(path: string, params: Record<string, string | number> = {}) {
+    return firstValueFrom(this.get<T>(path, params));
+  }
+  async mutate<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
+    const csrf = await this.csrf();
+    try {
+      return await firstValueFrom(
+        this.http.request<Envelope<T>>(method, '/api/v1' + path, {
+          body,
+          headers: { 'X-CSRF-Token': csrf },
+        }),
+      );
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status === 401) this.user.set(null);
+      throw e;
+    }
   }
 }

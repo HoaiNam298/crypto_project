@@ -1,10 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, Input, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, exhaustMap, forkJoin, map, of, switchMap, timeout, timer } from 'rxjs';
 import { AnalysisData, Api, Candle, Decision, Envelope, Reason } from './api';
 import { PriceChart } from './price-chart';
+import { KnowledgeExplanation } from './knowledge-explanation';
 
 interface QueryState {
   symbol: string;
@@ -29,11 +30,36 @@ interface Bundle {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, FormsModule, PriceChart],
+  imports: [DatePipe, FormsModule, PriceChart, KnowledgeExplanation],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class Dashboard {
+export class Dashboard implements OnInit {
+  @Input() set selection(value: Partial<QueryState> | null) {
+    if (value) this.change(value);
+  }
+  protected readonly versions = signal<{ key: string; active: boolean }[]>([
+    { key: 'TREND_V1', active: true },
+    { key: 'BASE_PREV_RETURN_V1', active: true },
+  ]);
+  protected readonly knowledge = signal<Record<string, any>>({});
+  protected async loadKnowledge() {
+    try {
+      const r = await this.api.read<any[]>('/knowledge');
+      this.knowledge.set(Object.fromEntries(r.data.map((d) => [d.id, d])));
+    } catch {
+      this.knowledge.set({});
+    }
+  }
+  ngOnInit() {
+    void this.api
+      .read<{ key: string; active: boolean }[]>('/strategy-versions')
+      .then((r) => {
+        if (r.data.length) this.versions.set(r.data);
+      })
+      .catch(() => {});
+    void this.loadKnowledge();
+  }
   protected readonly api = inject(Api);
   protected readonly query = signal<QueryState>({
     symbol: 'BTCUSDT',
@@ -53,6 +79,7 @@ export class Dashboard {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly analysis = computed(() => this.bundle()?.analysis.data ?? null);
+  protected readonly evidence = computed(() => this.bundle()?.analysis.meta['evidence']);
   protected readonly source = computed(() => this.bundle()?.candles.meta['source']);
   protected readonly indicators = computed(() => this.analysis()?.snapshot.indicators ?? null);
   protected readonly hourlyConflict = computed(() => {
@@ -68,28 +95,33 @@ export class Dashboard {
   protected readonly indicatorCards = computed(() => [
     {
       label: 'EMA 20',
+      key: 'EMA',
+      unit: 'USDT',
       value: this.indicators()?.ema20,
-      help: 'Trung bình lũy thừa 20 close. TREND_V1 so sánh EMA20 với EMA50 và close; không tự là lệnh mua.',
     },
     {
       label: 'EMA 50',
+      key: 'EMA',
+      unit: 'USDT',
       value: this.indicators()?.ema50,
-      help: 'Trung bình lũy thừa 50 close. Hướng và độ dốc mô tả bối cảnh; không bảo đảm kỳ tiếp theo.',
     },
     {
       label: 'RSI 14',
+      key: 'RSI',
+      unit: 'điểm',
       value: this.indicators()?.rsi14,
-      help: 'Động lượng Wilder 14 kỳ. UP cần 50 < RSI < 70; DOWN cần 30 < RSI < 50. Ngoài vùng UP không tự là DOWN.',
     },
     {
       label: 'ATR 14',
+      key: 'ATR',
+      unit: 'USDT',
       value: this.indicators()?.atr14,
-      help: 'Biên độ thực trung bình Wilder, đơn vị giá. Mô tả biến động, không là bộ lọc TREND_V1.',
     },
     {
       label: 'Volume tương đối',
+      key: 'RELATIVE_VOLUME',
+      unit: 'lần',
       value: this.indicators()?.relative_volume,
-      help: 'Volume reference / trung bình 20 nến trước, không gồm reference. TREND_V1 cần ≥ 1; mẫu số 0 là không xác định.',
     },
   ]);
   constructor() {
@@ -167,6 +199,12 @@ export class Dashboard {
     const n = Number(value);
     if (!Number.isFinite(n)) return '—';
     return n.toLocaleString('en-US', { maximumFractionDigits: Math.abs(n) < 1 ? 8 : digits });
+  }
+  protected fraction(
+    value: { numerator: number; denominator: number; value: string | null } | undefined,
+  ): string {
+    if (!value || value.value === null) return 'N/A (0 mẫu)';
+    return `${this.fmt(Number(value.value) * 100, 2)}% (${value.numerator}/${value.denominator})`;
   }
   protected direction(value: string | null | undefined) {
     return (

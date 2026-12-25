@@ -234,3 +234,26 @@ main {
     font-size: 8px;
   }
 }
+.evaluation-report {
+  padding: 18px 22px;
+  margin-bottom: 22px;
+  border: 1px solid #35483c;
+  border-radius: 10px;
+  background: #15231d;
+  color: #c5d8cc;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  small {
+    color: #95a6a4;
+  }
+}
+@media (max-width: 760px) {
+  .indicator-grid > details[open] {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "dataset_id": "BINANCE_UM_BTC_ETH_2025_V1",
+  "approval": "USER_APPROVED_2026-12-24",
+  "timezone": "UTC",
+  "symbols": ["BTCUSDT", "ETHUSDT"],
+  "intervals": ["15m", "1h"],
+  "splits": [
+    {"name": "development", "start": "2025-01-01T00:00:00Z", "end": "2025-07-01T00:00:00Z"},
+    {"name": "validation", "start": "2025-07-01T00:00:00Z", "end": "2025-10-01T00:00:00Z"},
+    {"name": "final_test", "start": "2025-10-01T00:00:00Z", "end": "2026-01-01T00:00:00Z"}
+  ]
+}

@@ -7,12 +7,24 @@ from sqlalchemy.orm import Session
 
 from app.auth.service import AuthError
 from app.decisions.models import AnalysisSnapshot, SignalDecision, SignalEvaluation
+from app.management.versions import template_key
 from app.market.contexts import INTERVAL_MS, SYMBOLS
 from app.market.health import source_health
 from app.market.models import Candle, CandleCorrection, MarketSymbol
 
-Strategy = Literal["TREND_V1", "BASE_PREV_RETURN_V1"]
+Strategy = str
 Mode = Literal["LIVE", "REPLAY"]
+
+
+def resolve_strategy(session, strategy):
+    if strategy in {"TREND_V1", "BASE_PREV_RETURN_V1"}:
+        return strategy
+    try:
+        return template_key(session, strategy)
+    except (ValueError, KeyError):
+        raise AuthError(
+            422, "UNSUPPORTED_STRATEGY", "Supported strategy version required."
+        ) from None
 
 
 def check_context(symbol, interval):
@@ -102,6 +114,10 @@ def decision_router(engine, settings, auth):
         auth.current_user(request)
         check_context(symbol, interval)
         with Session(engine) as session:
+            from app.backtests.releases import context_evidence
+
+            template = resolve_strategy(session, strategy)
+
             source = source_health(session, settings, symbol=symbol, interval=interval)
             query = base_query(symbol, interval, strategy, execution_mode)
             if decision_id is not None:
@@ -131,6 +147,7 @@ def decision_router(engine, settings, auth):
                 source=source,
                 latest_closed_end=latest_closed.isoformat() if latest_closed else None,
                 snapshot_is_latest=bool(row and row[0].market_as_of == latest_closed),
+                evidence=context_evidence(session, symbol, interval, template),
             )
             if row is None:
                 if decision_id is not None:
@@ -223,6 +240,7 @@ def decision_router(engine, settings, auth):
         if to_time:
             query = query.where(SignalDecision.market_as_of < to_time)
         with Session(engine) as session:
+            resolve_strategy(session, strategy)
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             rows = session.execute(
                 query.order_by(SignalDecision.market_as_of.desc(), SignalDecision.id.desc())
